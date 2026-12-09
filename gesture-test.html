@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toxic Truth — Gesture Lab &amp; Calibration Bench</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070e19;
+      color: #e6f2ff;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      height: 100vh;
+      overflow: hidden;
+    }
+    main {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #040810;
+    }
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #1b314d;
+      border-radius: 10px;
+      background: #0a1526;
+    }
+    aside {
+      border-left: 1px solid #1b314d;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #0b1627;
+    }
+    h1 { font-size: 18px; color: #39ff6a; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #8cb2d9; margin-top: 4px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #2b4e74;
+      background: #132844;
+      color: #e6f2ff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: #1d3a61; }
+    button.active { background: #1cc950; color: #05120a; border-color: #39ff6a; }
+    .badges { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .badge {
+      padding: 8px;
+      border-radius: 6px;
+      background: #102036;
+      border: 1px solid #1d3554;
+      font-size: 12px;
+    }
+    .badge.on {
+      background: rgba(57, 255, 106, 0.18);
+      border-color: #39ff6a;
+      color: #9effb8;
+    }
+    .slider { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+    .slider label { display: flex; justify-content: space-between; color: #b5d2ee; }
+    .metrics { font-family: ui-monospace, monospace; font-size: 12px; color: #ffc845; background: #08101c; padding: 8px; border-radius: 6px; }
+    #status { font-size: 12px; color: #9db7d2; }
+  </style>
+</head>
+<body>
+  <main>
+    <video id="webcam" playsinline muted style="display:none;"></video>
+    <canvas id="canvas" width="1280" height="720"></canvas>
+  </main>
+  <aside>
+    <h1>Gesture Lab (Dev Bench)</h1>
+    <div id="status">Click Start Camera or switch to Mouse Fallback.</div>
+    <div class="row">
+      <button id="btnCamera" class="active">Start Camera</button>
+      <button id="btnMouse">Mouse Fallback</button>
+      <button id="btnCalNose">Set Neutral Nose</button>
+    </div>
+
+    <h2>Detected Gestures (10)</h2>
+    <div class="badges" id="badges">
+      <div class="badge" data-g="aim">1. Aim</div>
+      <div class="badge" data-g="shoot">2. Shoot</div>
+      <div class="badge" data-g="flashlight">3. Flashlight</div>
+      <div class="badge" data-g="photo">4. Photo Pinch (0.5s)</div>
+      <div class="badge" data-g="drag">5. Sample Drag</div>
+      <div class="badge" data-g="mask">6. Gas Mask (1s)</div>
+      <div class="badge" data-g="nose">7. Nose Dodge</div>
+      <div class="badge" data-g="basket">8. Palm Basket</div>
+      <div class="badge" data-g="shelter">9. Shelter Grab</div>
+      <div class="badge" data-g="dwell">10. Dwell Click (1s)</div>
+    </div>
+
+    <h2>Normalized Metrics</h2>
+    <div class="metrics" id="metrics">Waiting for input...</div>
+
+    <h2>Threshold Tuning</h2>
+    <div class="slider">
+      <label><span>Shoot Enter</span><span id="vShootEnter">0.55</span></label>
+      <input id="sShootEnter" type="range" min="0.30" max="0.80" step="0.02" value="0.55" />
+    </div>
+    <div class="slider">
+      <label><span>Shoot Exit</span><span id="vShootExit">0.72</span></label>
+      <input id="sShootExit" type="range" min="0.50" max="1.10" step="0.02" value="0.72" />
+    </div>
+    <div class="slider">
+      <label><span>Pinch Enter</span><span id="vPinchEnter">0.38</span></label>
+      <input id="sPinchEnter" type="range" min="0.20" max="0.60" step="0.02" value="0.38" />
+    </div>
+    <div class="slider">
+      <label><span>Pinch Exit</span><span id="vPinchExit">0.52</span></label>
+      <input id="sPinchExit" type="range" min="0.35" max="0.85" step="0.02" value="0.52" />
+    </div>
+    <div class="slider">
+      <label><span>Nose Travel Range</span><span id="vNoseRange">0.12</span></label>
+      <input id="sNoseRange" type="range" min="0.05" max="0.25" step="0.01" value="0.12" />
+    </div>
+  </aside>
+  <script type="module" src="./src/gestureTestMain.js"></script>
+</body>
+</html>
