@@ -34,7 +34,7 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
     const snap = logic.getSnapshot();
     if (snap.phase === 'tutorial') {
       return [
-        { id: 'l1_ready', x: 490, y: 500, w: 300, h: 72, label: 'Ready — Defend!', fontSize: 24, variant: 'primary' },
+        { id: 'l1_ready', x: 490, y: 532, w: 300, h: 70, label: 'Ready — Defend!', fontSize: 24, variant: 'primary' },
       ];
     }
     return [];
@@ -336,7 +336,7 @@ export function drawTutorialModal(ctx, { title, subtitle, steps, buttons, dwellS
   ctx.fillStyle = 'rgba(4, 9, 18, 0.84)';
   ctx.fillRect(0, 76, 1280, 644);
 
-  drawRoundRect(ctx, 210, 145, 860, 460, 20);
+  drawRoundRect(ctx, 190, 118, 900, 510, 20);
   ctx.fillStyle = 'rgba(10, 23, 40, 0.96)';
   ctx.fill();
   ctx.strokeStyle = '#39ff6a';
@@ -346,14 +346,15 @@ export function drawTutorialModal(ctx, { title, subtitle, steps, buttons, dwellS
   ctx.textAlign = 'center';
   ctx.font = `700 34px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#39ff6a';
-  ctx.fillText(title, 640, 212);
+  ctx.fillText(title, 640, 178);
 
-  ctx.font = `500 20px ${FONT_DISPLAY}`;
+  ctx.font = `500 19px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#d3e7fa';
-  ctx.fillText(subtitle, 640, 258);
+  ctx.fillText(subtitle, 640, 220);
 
   steps.forEach((line, idx) => {
-    drawRoundRect(ctx, 260, 294 + idx * 82, 760, 66, 12);
+    const sy = 252 + idx * 82;
+    drawRoundRect(ctx, 236, sy, 808, 66, 12);
     ctx.fillStyle = 'rgba(18, 38, 64, 0.85)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
@@ -361,9 +362,9 @@ export function drawTutorialModal(ctx, { title, subtitle, steps, buttons, dwellS
     ctx.stroke();
 
     ctx.textAlign = 'left';
-    ctx.font = `500 18px ${FONT_DISPLAY}`;
+    ctx.font = `500 17px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#eef6ff';
-    ctx.fillText(line, 286, 333 + idx * 82);
+    ctx.fillText(line, 260, sy + 39);
   });
 
   for (const btn of buttons) {

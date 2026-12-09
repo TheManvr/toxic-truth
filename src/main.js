@@ -11,6 +11,7 @@ import { createCalibrationScene } from './scenes/calibrationScene.js';
 import { createCutsceneScene } from './scenes/cutsceneScene.js';
 import { createFailScene } from './scenes/failScene.js';
 import { createLevel1Scene } from './scenes/level1Scene.js';
+import { createLevel2Scene } from './scenes/level2Scene.js';
 
 const LOGICAL_W = 1280;
 const LOGICAL_H = 720;
@@ -112,7 +113,7 @@ async function boot() {
     CUTSCENE: createCutsceneScene(shared),
     FAIL_SCREEN: createFailScene(shared),
     LEVEL_1: createLevel1Scene(shared),
-    LEVEL_2: createPlaceholderLevelScene(2, gameState),
+    LEVEL_2: createLevel2Scene(shared),
     LEVEL_3: createPlaceholderLevelScene(3, gameState),
     LEVEL_4: createPlaceholderLevelScene(4, gameState),
     LEVEL_5: createPlaceholderLevelScene(5, gameState),
