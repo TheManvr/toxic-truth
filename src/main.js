@@ -13,6 +13,7 @@ import { createFailScene } from './scenes/failScene.js';
 import { createLevel1Scene } from './scenes/level1Scene.js';
 import { createLevel2Scene } from './scenes/level2Scene.js';
 import { createLevel3Scene } from './scenes/level3Scene.js';
+import { createLevel4Scene } from './scenes/level4Scene.js';
 
 const LOGICAL_W = 1280;
 const LOGICAL_H = 720;
@@ -116,7 +117,7 @@ async function boot() {
     LEVEL_1: createLevel1Scene(shared),
     LEVEL_2: createLevel2Scene(shared),
     LEVEL_3: createLevel3Scene(shared),
-    LEVEL_4: createPlaceholderLevelScene(4, gameState),
+    LEVEL_4: createLevel4Scene(shared),
     LEVEL_5: createPlaceholderLevelScene(5, gameState),
     ENDING_QUIZ: createPlaceholderLevelScene(6, gameState),
     SUMMARY: createPlaceholderLevelScene(6, gameState),
