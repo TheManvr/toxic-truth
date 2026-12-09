@@ -10,7 +10,7 @@ export function createInputAdapter(config = {}) {
   let maskHoldSec = 0;
   let maskArmed = true;
   let keyNoseY = 0.5;
-  let usingKeysForNose = false;
+  let lastMouseY = null;
 
   function setMode(nextMode) {
     mode = nextMode === 'mouse' ? 'mouse' : 'camera';
@@ -32,7 +32,7 @@ export function createInputAdapter(config = {}) {
     maskHoldSec = 0;
     maskArmed = true;
     keyNoseY = 0.5;
-    usingKeysForNose = false;
+    lastMouseY = null;
   }
 
   function updateFromCamera(rawTracking, dt, calibration = null, buttons = [], buttonSpace = null) {
@@ -52,9 +52,10 @@ export function createInputAdapter(config = {}) {
     const x = clamp(mouseState.x ?? 0.5, 0, 1);
     const y = clamp(mouseState.y ?? 0.5, 0, 1);
     const down = Boolean(mouseState.down);
+    const pendingClick = Boolean(mouseState.pendingClick);
     const keys = mouseState.keys || {};
 
-    const justPressed = down && !prevDown;
+    const justPressed = (down && !prevDown) || (!down && !prevDown && pendingClick);
     const justReleased = !down && prevDown;
     if (down) {
       holdSec = justPressed ? safeDt : holdSec + safeDt;
@@ -90,21 +91,17 @@ export function createInputAdapter(config = {}) {
       maskArmed = true;
     }
 
-    // Nose dodge: ArrowUp/W or ArrowDown/S adjust vertically, otherwise follow mouse Y
+    // Nose dodge: ArrowUp/W or ArrowDown/S adjust vertically and persist on release until mouse moves
     const up = Boolean(keys.ArrowUp || keys.w || keys.W);
     const downKey = Boolean(keys.ArrowDown || keys.s || keys.S);
     if (up || downKey) {
-      if (!usingKeysForNose) {
-        keyNoseY = y;
-        usingKeysForNose = true;
-      }
       const speed = 0.85;
       if (up) keyNoseY = clamp(keyNoseY - speed * safeDt, 0, 1);
       if (downKey) keyNoseY = clamp(keyNoseY + speed * safeDt, 0, 1);
-    } else {
-      usingKeysForNose = false;
+    } else if (lastMouseY === null || Math.abs(y - lastMouseY) > 0.002) {
       keyNoseY = y;
     }
+    lastMouseY = y;
 
     const pt = { x, y };
     return {

@@ -1,6 +1,6 @@
 export function pickOfflineEnglishVoice(voices = [], isOnline = true) {
   if (!Array.isArray(voices) || voices.length === 0) return null;
-  const norm = (lang) => String(lang || '').toLowerCase();
+  const norm = (lang) => String(lang || '').toLowerCase().replace(/_/g, '-');
 
   const localEnUs = voices.find((v) => v.localService === true && norm(v.lang) === 'en-us');
   if (localEnUs) return localEnUs;
@@ -19,6 +19,11 @@ export function pickOfflineEnglishVoice(voices = [], isOnline = true) {
   return cloudEnAny || null;
 }
 
+export function canSpeakSafely(voices = [], isOnline = true) {
+  if (isOnline) return true;
+  return Boolean(pickOfflineEnglishVoice(voices, false));
+}
+
 export function createAudioEngine() {
   let ctx = null;
   let masterGain = null;
@@ -28,6 +33,23 @@ export function createAudioEngine() {
   let bgmTimer = null;
   let bgmStep = 0;
   let maskInterval = null;
+  let cachedVoices = [];
+
+  function refreshVoices() {
+    if (typeof window !== 'undefined' && window.speechSynthesis?.getVoices) {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length > 0) cachedVoices = list;
+    }
+  }
+
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    refreshVoices();
+    try {
+      window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+    } catch {
+      // ignore
+    }
+  }
 
   function ensureContext() {
     if (typeof window === 'undefined') return null;
@@ -58,6 +80,7 @@ export function createAudioEngine() {
 
   function unlock() {
     ensureContext();
+    refreshVoices();
   }
 
   function setMuted(flag) {
@@ -252,14 +275,13 @@ export function createAudioEngine() {
     if (muted || !text || typeof window === 'undefined' || !window.speechSynthesis) return;
     try {
       const synth = window.speechSynthesis;
-      const voices = synth.getVoices ? synth.getVoices() : [];
+      refreshVoices();
+      const voices = cachedVoices.length > 0 ? cachedVoices : (synth.getVoices ? synth.getVoices() : []);
       const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-      const chosen = pickOfflineEnglishVoice(voices, isOnline);
-
-      if (!chosen && !isOnline && voices.length > 0) {
-        // Avoid hanging on unavailable cloud voice offline
+      if (!canSpeakSafely(voices, isOnline)) {
         return;
       }
+      const chosen = pickOfflineEnglishVoice(voices, isOnline);
 
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(String(text));

@@ -92,3 +92,33 @@ test('Level 1 missing the 12th bullet while mutant is alive loses with Out of am
   assert.equal(s.phase, 'lost');
   assert.match(s.failReason, /ammo|bullet/i);
 });
+
+test('Level 1 hidden bush telegraph warns at the exact lane where the mutant emerges next', () => {
+  let step = 0;
+  const rng = () => [0.05, 0.5, 0.95][step++ % 3];
+  const lvl = createLevel1State(rng);
+  lvl.startPlaying();
+
+  // During hidden state before emerging, record telegraph lane
+  const hiddenSnap = lvl.getSnapshot();
+  assert.equal(hiddenSnap.mutant.state, 'hidden');
+  const warnedLane = hiddenSnap.mutant.lane;
+
+  const emergedSnap = advanceUntilVisible(lvl);
+  assert.equal(emergedSnap.mutant.lane, warnedLane, 'mutant must emerge from the exact lane where ! was shown');
+
+  // Hit mutant -> enters hit -> enters hidden -> record next telegraph lane -> must match next emerge!
+  lvl.update(0.016, { aim: { x: emergedSnap.mutant.x / 1280, y: emergedSnap.mutant.y / 720 }, shootFired: true });
+  let nextHiddenLane = null;
+  for (let i = 0; i < 30; i++) {
+    lvl.update(0.1, { aim: null, shootFired: false });
+    const s = lvl.getSnapshot();
+    if (s.mutant.state === 'hidden') {
+      nextHiddenLane = s.mutant.lane;
+      break;
+    }
+  }
+  assert.notEqual(nextHiddenLane, null);
+  const nextEmerged = advanceUntilVisible(lvl);
+  assert.equal(nextEmerged.mutant.lane, nextHiddenLane, 'second emerge lane must match hidden telegraph lane');
+});

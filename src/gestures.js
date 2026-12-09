@@ -8,6 +8,7 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
   pinchExit: 0.52,
   photoHoldSec: 0.5,
   maskHoldSec: 1.0,
+  maskGraceSec: 0.18,
   faceCacheSec: 2.5,
   maskZoneMultiplier: 2.2,
   noseRange: 0.12,
@@ -141,6 +142,7 @@ export class GestureTracker {
     this.cachedFace = null;
     this.faceCacheAge = Infinity;
     this.maskHoldSec = 0;
+    this.maskGraceRemaining = 0;
     this.maskArmed = true;
 
     this.dwellTargetId = null;
@@ -203,13 +205,28 @@ export class GestureTracker {
       };
     });
 
-    // 3. Pinch detection with hysteresis (prefer already-pinching hand if still valid)
+    // 3. Pinch detection with hysteresis + spatial matching (immune to MediaPipe 2-hand index swaps)
     let pinchJustPressed = false;
     let pinchJustReleased = false;
+    let releasedPinchIndex = -1;
     let chosenPinch = null;
     if (handAnalyses.length > 0) {
-      if (this.pinchActive && this.pinchHandIndex >= 0 && handAnalyses[this.pinchHandIndex]) {
-        chosenPinch = handAnalyses[this.pinchHandIndex];
+      if (this.pinchActive) {
+        const lastPinchPt = this.pinchSmoother.last();
+        const stillPinching = handAnalyses.filter((h) => h.pinchDist <= t.pinchExit);
+        if (stillPinching.length > 0) {
+          chosenPinch = lastPinchPt
+            ? stillPinching.reduce((best, cur) =>
+                dist2D(cur.pinchPoint, lastPinchPt) < dist2D(best.pinchPoint, lastPinchPt) ? cur : best
+              )
+            : stillPinching[0];
+        } else if (lastPinchPt) {
+          chosenPinch = handAnalyses.reduce((best, cur) =>
+            dist2D(cur.pinchPoint, lastPinchPt) < dist2D(best.pinchPoint, lastPinchPt) ? cur : best
+          );
+        } else {
+          chosenPinch = handAnalyses[0];
+        }
       } else {
         chosenPinch = handAnalyses.reduce((best, cur) =>
           cur.pinchDist < best.pinchDist ? cur : best
@@ -227,10 +244,12 @@ export class GestureTracker {
         pinchPos = this.pinchSmoother.push(chosenPinch.pinchPoint);
       } else if (this.pinchActive) {
         if (chosenPinch.pinchDist > t.pinchExit) {
+          releasedPinchIndex = chosenPinch.index;
           this.pinchActive = false;
           this.pinchHoldSec = 0;
           this.pinchHandIndex = -1;
           pinchJustReleased = true;
+          pinchPos = { ...chosenPinch.pinchPoint };
           this.pinchSmoother.reset();
         } else {
           this.pinchHoldSec += safeDt;
@@ -246,23 +265,20 @@ export class GestureTracker {
       this.pinchSmoother.reset();
     }
 
-    // 4. Open palm & secondary open palm (prioritize non-pinching open palm)
-    const openHands = handAnalyses.filter((h) => h.open && h.index !== this.pinchHandIndex);
+    // 4. Open palm & secondary open palm (prioritize non-pinching open palm; preserve across release frame)
+    const excludedIdx = this.pinchActive ? this.pinchHandIndex : pinchJustReleased ? releasedPinchIndex : -1;
+    const openHands = handAnalyses.filter((h) => h.open && h.index !== excludedIdx);
     let openPalm = null;
     let secondaryOpenPalm = null;
     if (openHands.length > 0) {
       openPalm = this.palmSmoother.push(openHands[0].palmCenter);
-      if (this.pinchActive) {
+      if (this.pinchActive || pinchJustReleased) {
         secondaryOpenPalm = openPalm;
       } else if (openHands.length > 1) {
         secondaryOpenPalm = this.secondaryPalmSmoother.push(openHands[1].palmCenter);
       } else {
         this.secondaryPalmSmoother.reset();
       }
-    } else if (handAnalyses.length > 0 && !this.pinchActive) {
-      // Relaxed palm fallback for palm tracking even if thumb slightly bent
-      this.palmSmoother.reset();
-      this.secondaryPalmSmoother.reset();
     } else {
       this.palmSmoother.reset();
       this.secondaryPalmSmoother.reset();
@@ -307,27 +323,35 @@ export class GestureTracker {
       this.shootArmed = true;
     }
 
-    // 6. Gas Mask (both palms near cached lower-face zone for 1.0s)
+    // 6. Gas Mask (both palms near cached lower-face zone for 1.0s, with blip grace)
     let maskHolding = false;
     let maskTriggered = false;
+    let palmsInMaskZone = false;
     if (this.cachedFace && handAnalyses.length >= 2) {
       const zoneRadius = this.cachedFace.radius * t.maskZoneMultiplier;
       const mouthCenter = { x: this.cachedFace.x, y: this.cachedFace.y + 0.03 };
       const d0 = dist2D(handAnalyses[0].palmCenter, mouthCenter);
       const d1 = dist2D(handAnalyses[1].palmCenter, mouthCenter);
-      if (d0 <= zoneRadius && d1 <= zoneRadius) {
-        maskHolding = true;
-        this.maskHoldSec += safeDt;
-        if (this.maskArmed && this.maskHoldSec >= t.maskHoldSec) {
-          maskTriggered = true;
-          this.maskArmed = false;
-        }
-      } else {
+      palmsInMaskZone = d0 <= zoneRadius && d1 <= zoneRadius;
+    }
+
+    if (palmsInMaskZone) {
+      maskHolding = true;
+      this.maskGraceRemaining = t.maskGraceSec;
+      this.maskHoldSec += safeDt;
+      if (this.maskArmed && this.maskHoldSec >= t.maskHoldSec) {
+        maskTriggered = true;
+        this.maskArmed = false;
+      }
+    } else if (this.maskHoldSec > 0 && this.maskGraceRemaining > 0 && this.cachedFace) {
+      this.maskGraceRemaining -= safeDt;
+      if (this.maskGraceRemaining <= 0) {
         this.maskHoldSec = 0;
         this.maskArmed = true;
       }
     } else {
       this.maskHoldSec = 0;
+      this.maskGraceRemaining = 0;
       this.maskArmed = true;
     }
 
@@ -358,6 +382,7 @@ export class GestureTracker {
       },
       noseY,
       rawNose,
+      cachedFace: this.cachedFace ? { ...this.cachedFace } : null,
       dwell,
       debug: {
         thumbToIndexMcp: primaryHand ? primaryHand.thumbToIndexMcp : null,

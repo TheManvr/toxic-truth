@@ -1,3 +1,14 @@
+export function resolveVendorUrls(vendorBase = './vendor/mediapipe', documentBaseUrl = 'http://localhost:8080/') {
+  const cleanBase = String(vendorBase || './vendor/mediapipe').replace(/\/+$/, '');
+  const baseUrl = new URL(`${cleanBase}/`, documentBaseUrl);
+  return {
+    bundle: new URL('vision_bundle.mjs', baseUrl).href,
+    wasm: new URL('wasm', baseUrl).href,
+    handModel: new URL('hand_landmarker.task', baseUrl).href,
+    faceModel: new URL('face_landmarker.task', baseUrl).href,
+  };
+}
+
 export class TrackingEngine {
   constructor({ vendorBase = './vendor/mediapipe' } = {}) {
     this.vendorBase = vendorBase;
@@ -58,13 +69,15 @@ export class TrackingEngine {
       this.videoEl.srcObject = this.stream;
       await this.videoEl.play();
 
-      const visionMod = await import(`${this.vendorBase}/vision_bundle.mjs`);
+      const baseUri = typeof document !== 'undefined' ? document.baseURI : window.location.href;
+      const urls = resolveVendorUrls(this.vendorBase, baseUri);
+      const visionMod = await import(urls.bundle);
       const { FilesetResolver, HandLandmarker, FaceLandmarker } = visionMod;
-      const vision = await FilesetResolver.forVisionTasks(`${this.vendorBase}/wasm`);
+      const vision = await FilesetResolver.forVisionTasks(urls.wasm);
 
       this.handLandmarker = await this.#createLandmarkerWithFallback(HandLandmarker, vision, {
         baseOptions: {
-          modelAssetPath: `${this.vendorBase}/hand_landmarker.task`,
+          modelAssetPath: urls.handModel,
         },
         runningMode: 'VIDEO',
         numHands: 2,
@@ -75,7 +88,7 @@ export class TrackingEngine {
 
       this.faceLandmarker = await this.#createLandmarkerWithFallback(FaceLandmarker, vision, {
         baseOptions: {
-          modelAssetPath: `${this.vendorBase}/face_landmarker.task`,
+          modelAssetPath: urls.faceModel,
         },
         runningMode: 'VIDEO',
         numFaces: 1,
@@ -90,6 +103,10 @@ export class TrackingEngine {
       this.loading = false;
       return { ok: true };
     } catch (err) {
+      this.stop();
+      if (this.videoEl) {
+        this.videoEl.srcObject = null;
+      }
       this.loading = false;
       this.ready = false;
       this.error = err?.message || 'Unable to start camera or MediaPipe models.';

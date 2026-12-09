@@ -1,5 +1,5 @@
 import { createLevel1State } from '../levels/level1Logic.js';
-import { drawDwellButton, drawRoundRect, FONT_DISPLAY } from '../ui/dwellButton.js';
+import { drawDwellButton, drawRoundRect, wrapText, FONT_DISPLAY } from '../ui/dwellButton.js';
 import { drawHud } from '../ui/hud.js';
 
 export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
@@ -353,8 +353,8 @@ export function drawTutorialModal(ctx, { title, subtitle, steps, buttons, dwellS
   ctx.fillText(subtitle, 640, 220);
 
   steps.forEach((line, idx) => {
-    const sy = 252 + idx * 82;
-    drawRoundRect(ctx, 236, sy, 808, 66, 12);
+    const sy = 250 + idx * 88;
+    drawRoundRect(ctx, 236, sy, 808, 74, 12);
     ctx.fillStyle = 'rgba(18, 38, 64, 0.85)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
@@ -364,7 +364,7 @@ export function drawTutorialModal(ctx, { title, subtitle, steps, buttons, dwellS
     ctx.textAlign = 'left';
     ctx.font = `500 17px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#eef6ff';
-    ctx.fillText(line, 260, sy + 39);
+    wrapText(ctx, line, 260, sy + 28, 760, 23, 'left');
   });
 
   for (const btn of buttons) {

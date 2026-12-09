@@ -1,4 +1,4 @@
-import { drawDwellButton, drawRoundRect, FONT_DISPLAY } from '../ui/dwellButton.js';
+import { drawDwellButton, drawRoundRect, wrapText, FONT_DISPLAY } from '../ui/dwellButton.js';
 
 const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -184,10 +184,7 @@ function drawCheckCard(ctx, x, y, title, desc, done) {
 
   ctx.font = `400 15px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#b4d0eb';
-  ctx.fillText(desc.slice(0, 44), x + 22, y + 78);
-  if (desc.length > 44) {
-    ctx.fillText(desc.slice(44).trim(), x + 22, y + 100);
-  }
+  wrapText(ctx, desc, x + 22, y + 74, 356, 22, 'left');
 }
 
 function drawMouseGuide(ctx) {

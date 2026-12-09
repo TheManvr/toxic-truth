@@ -203,7 +203,12 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
         inputMode,
         maskGuide:
           snap.phase === 'mask_warning'
-            ? { active: true, holding: Boolean(input?.gasMask?.holding), progress: snap.maskProgress }
+            ? {
+                active: true,
+                holding: Boolean(input?.gasMask?.holding),
+                progress: snap.maskProgress,
+                cachedFace: input?.cachedFace || null,
+              }
             : null,
       }
     );

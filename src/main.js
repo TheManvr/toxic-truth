@@ -107,18 +107,28 @@ async function boot() {
   };
 
   // Mouse & keyboard state (active on Title click or when Mouse Fallback enabled)
-  const mouseState = { x: 0.5, y: 0.5, down: false, keys: {} };
-  canvas.addEventListener('pointermove', (e) => {
+  const mouseState = { x: 0.5, y: 0.5, down: false, pendingClick: false, keys: {} };
+  const updateMousePos = (e) => {
     const rect = canvas.getBoundingClientRect();
-    mouseState.x = (e.clientX - rect.left) / rect.width;
-    mouseState.y = (e.clientY - rect.top) / rect.height;
-  });
-  canvas.addEventListener('pointerdown', () => {
+    if (rect.width > 0 && rect.height > 0) {
+      mouseState.x = (e.clientX - rect.left) / rect.width;
+      mouseState.y = (e.clientY - rect.top) / rect.height;
+    }
+  };
+  canvas.addEventListener('pointermove', updateMousePos);
+  canvas.addEventListener('pointerdown', (e) => {
     audio.unlock();
+    updateMousePos(e);
     mouseState.down = true;
+    mouseState.pendingClick = true;
   });
   window.addEventListener('pointerup', () => {
     mouseState.down = false;
+  });
+  window.addEventListener('blur', () => {
+    mouseState.down = false;
+    mouseState.pendingClick = false;
+    mouseState.keys = {};
   });
   window.addEventListener('keydown', (e) => {
     mouseState.keys[e.key] = true;
@@ -186,6 +196,7 @@ async function boot() {
     const input = useMouse
       ? inputAdapter.updateFromMouse(mouseState, dt, activeButtons, { width: LOGICAL_W, height: LOGICAL_H })
       : inputAdapter.updateFromCamera(rawTracking, dt, snap.calibration, activeButtons, { width: LOGICAL_W, height: LOGICAL_H });
+    mouseState.pendingClick = false;
 
     // Update phase
     if (pauseOverlay.isOpen()) {

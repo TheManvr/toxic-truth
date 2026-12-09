@@ -69,4 +69,24 @@ test('mouse fallback maps cursor, shoot, pinch hold/release, gas mask M-hold, no
     buttonSpace
   );
   assert.ok(frame.noseY < prevY);
+
+  // Releasing ArrowUp with stationary mouse MUST preserve noseY (not snap back to 0.25!)
+  const heldY = frame.noseY;
+  frame = adapter.updateFromMouse(
+    { x: 0.5, y: 0.25, down: false, keys: {} },
+    0.05,
+    [],
+    buttonSpace
+  );
+  assert.ok(Math.abs(frame.noseY - heldY) < 1e-6, 'releasing ArrowUp must not snap noseY back to stationary mouse Y');
+
+  // Rapid single-frame click latched via pendingClick fires even when down is already false
+  frame = adapter.updateFromMouse(
+    { x: 500 / 1280, y: 340 / 720, down: false, pendingClick: true, keys: {} },
+    0.016,
+    buttons,
+    buttonSpace
+  );
+  assert.equal(frame.shootFired, true);
+  assert.equal(frame.dwell.clickedId, 'play');
 });

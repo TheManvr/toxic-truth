@@ -68,12 +68,13 @@ export function createLevel2State() {
     const pinchPx = pinch.x !== null && pinch.x !== undefined ? pinch.x * 1280 : null;
     const pinchPy = pinch.y !== null && pinch.y !== undefined ? pinch.y * 720 : null;
 
-    // 1. Update bottle position (2-hand movable palm vs 1-hand docked bottom-left)
-    if (hasTwoHands && input.secondaryOpenPalm) {
+    // 1. Update bottle position before drag release checks ONLY when active hand is present
+    //    (preserve last movable bottle position across the release frame so drop distance is accurate)
+    if (hasTwoHands && input.secondaryOpenPalm && draggedSampleId) {
       bottlePos.x = input.secondaryOpenPalm.x * 1280;
       bottlePos.y = input.secondaryOpenPalm.y * 720;
       bottlePos.docked = false;
-    } else {
+    } else if (!draggedSampleId) {
       bottlePos.x = DOCKED_BOTTLE.x;
       bottlePos.y = DOCKED_BOTTLE.y;
       bottlePos.docked = true;
@@ -117,6 +118,9 @@ export function createLevel2State() {
         }
         draggedSampleId = null;
         dragPos = null;
+        bottlePos.x = DOCKED_BOTTLE.x;
+        bottlePos.y = DOCKED_BOTTLE.y;
+        bottlePos.docked = true;
       }
     } else if (pinch.active && pinchPx !== null && pinchPy !== null) {
       // Check sample pickup first on press (instant grab)
@@ -125,6 +129,11 @@ export function createLevel2State() {
         draggedSampleId = hitSample.id;
         dragPos = { x: pinchPx, y: pinchPy };
         lightPos.locked = true;
+        if (hasTwoHands && input.secondaryOpenPalm) {
+          bottlePos.x = input.secondaryOpenPalm.x * 1280;
+          bottlePos.y = input.secondaryOpenPalm.y * 720;
+          bottlePos.docked = false;
+        }
       } else {
         // Check photo target (0.5s hold)
         const hitPhoto = findHitItem(pinchPx, pinchPy, 'photo');

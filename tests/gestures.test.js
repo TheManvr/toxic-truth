@@ -235,3 +235,50 @@ test('dwellClick accumulates 1.0s, survives 0.10s blip, and requires release bef
   frame = tracker.update({ hands: [pointing], face: null, dt: 1.2, buttons });
   assert.equal(frame.dwell.clickedId, null);
 });
+
+test('pinch survives MediaPipe 2-hand array order swaps and preserves secondaryOpenPalm on release frame', () => {
+  const tracker = new GestureTracker({ smoothingFrames: 1 });
+  const openHand = makeHand({ cx: 0.25, cy: 0.5 });
+  const pinchHand = makePinchHand({ cx: 0.72, cy: 0.5, pinchDist: 0.22 });
+
+  // Frame 1: [open, pinch] -> starts pinch
+  let frame = tracker.update({ hands: [openHand, pinchHand], face: null, dt: 0.05 });
+  assert.equal(frame.pinch.active, true);
+
+  // Frame 2: MediaPipe swaps array order to [pinch, open] -> must NOT drop pinch!
+  frame = tracker.update({ hands: [pinchHand, openHand], face: null, dt: 0.05 });
+  assert.equal(frame.pinch.active, true);
+  assert.equal(frame.pinch.justReleased, false);
+
+  // Frame 3: Pinching hand releases slightly (not yet a full open palm) near Hand A -> secondaryOpenPalm MUST remain populated!
+  const relaxedRelease = makePinchHand({ cx: 0.26, cy: 0.5, pinchDist: 0.65 });
+  frame = tracker.update({ hands: [relaxedRelease, openHand], face: null, dt: 0.05 });
+  assert.equal(frame.pinch.justReleased, true);
+  assert.ok(frame.secondaryOpenPalm, 'secondaryOpenPalm must stay available on pinchJustReleased frame');
+  assert.ok(Math.abs(frame.secondaryOpenPalm.x - 0.25) < 0.05);
+});
+
+test('gasMask tolerates a single 0.10s tracking-blip drop and exposes cachedFace coordinates', () => {
+  const tracker = new GestureTracker({ smoothingFrames: 1 });
+  tracker.update({ hands: [], face: makeFace(0.62, 0.42), dt: 0.016 });
+
+  const leftPalm = makeHand({ cx: 0.58, cy: 0.45 });
+  const rightPalm = makeHand({ cx: 0.66, cy: 0.45 });
+
+  // Hold 0.6s
+  for (let i = 0; i < 6; i++) {
+    tracker.update({ hands: [leftPalm, rightPalm], face: null, dt: 0.1 });
+  }
+  // 1-frame overlap blip (only 1 hand detected for 0.10s) -> must NOT reset progress to 0!
+  let frame = tracker.update({ hands: [leftPalm], face: null, dt: 0.1 });
+  assert.ok(frame.gasMask.progress >= 0.59, 'single tracking blip should not wipe mask hold progress');
+  assert.ok(frame.cachedFace && Math.abs(frame.cachedFace.x - 0.62) < 0.02);
+
+  // Finish remaining 0.45s -> triggers cleanly
+  let triggered = false;
+  for (let i = 0; i < 5; i++) {
+    frame = tracker.update({ hands: [leftPalm, rightPalm], face: null, dt: 0.1 });
+    if (frame.gasMask.triggered) triggered = true;
+  }
+  assert.equal(triggered, true);
+});

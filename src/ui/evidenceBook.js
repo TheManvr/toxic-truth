@@ -121,7 +121,7 @@ export function createPauseOverlay({ audio, inputAdapter, vocabStore }) {
     const buttons = getButtons();
 
     ctx.save();
-    ctx.fillStyle = 'rgba(4, 9, 18, 0.92)';
+    ctx.fillStyle = tab === 'evidence' ? '#050b16' : 'rgba(4, 9, 18, 0.94)';
     ctx.fillRect(0, 0, 1280, 720);
 
     if (tab === 'menu') {

@@ -215,10 +215,12 @@ function drawCameraPiP(ctx, videoEl, rawTracking, inputMode, maskGuide) {
     ctx.fillText(inputMode === 'mouse' ? 'MOUSE MODE' : 'CAMERA OFF', x + w / 2, y + h / 2);
   }
 
-  // Level 3 diegetic face-alignment guide during mask warning
+  // Level 3 diegetic face-alignment guide during mask warning (tracks cachedFace position)
   if (maskGuide?.active) {
-    const cx = x + w * 0.5;
-    const cy = y + h * 0.55;
+    const fx = maskGuide.cachedFace ? maskGuide.cachedFace.x : 0.5;
+    const fy = maskGuide.cachedFace ? maskGuide.cachedFace.y + 0.03 : 0.55;
+    const cx = x + Math.max(0.18, Math.min(0.82, fx)) * w;
+    const cy = y + Math.max(0.22, Math.min(0.82, fy)) * h;
     ctx.strokeStyle = maskGuide.holding ? '#39ff6a' : '#ffc845';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([5, 4]);

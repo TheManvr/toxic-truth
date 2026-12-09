@@ -94,7 +94,6 @@ export function createLevel1State(rng = Math.random) {
     if (mutant.state === 'hidden') {
       mutant.radius = 60;
       if (mutant.timer <= 0) {
-        pickLane();
         mutant.state = 'emerging';
         mutant.timer = 0.65;
         mutant.progress = 0;
@@ -133,6 +132,7 @@ export function createLevel1State(rng = Math.random) {
           failReason = 'Mauled by the mutant in the dark.';
           return events;
         }
+        pickLane();
         mutant.state = 'hidden';
         mutant.timer = 0.85;
         mutant.progress = 0;
@@ -140,6 +140,7 @@ export function createLevel1State(rng = Math.random) {
     } else if (mutant.state === 'hit') {
       mutant.progress = Math.min(1, 1 - mutant.timer / 0.55);
       if (mutant.timer <= 0) {
+        pickLane();
         mutant.state = 'hidden';
         mutant.timer = 0.65;
         mutant.progress = 0;

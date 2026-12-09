@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLevel2State } from '../src/levels/level2Logic.js';
+import { GestureTracker } from '../src/gestures.js';
 
 function emptyInput(overrides = {}) {
   return {
@@ -133,4 +134,50 @@ test('Level 2 supports 2-hand movable bottle drag AND 1-hand docked bottle drag 
   assert.equal(finalSnap.photosCount, 5);
   assert.equal(finalSnap.samplesCount, 5);
   assert.equal(finalSnap.phase, 'won');
+});
+
+test('Level 2 + real GestureTracker 2-hand drag collects sample when pinching hand releases over open-palm bottle', () => {
+  function makeHand({ cx, cy, scale = 0.1, pinchDist = null }) {
+    const lm = Array.from({ length: 21 }, () => ({ x: cx, y: cy, z: 0 }));
+    const set = (i, ox, oy) => { lm[i] = { x: cx + ox * scale, y: cy + oy * scale, z: 0 }; };
+    set(0, 0, 1.0);
+    set(5, -0.25, 0); set(6, -0.25, -0.6); set(7, -0.22, -1.2);
+    set(9, 0, 0); set(10, 0, -0.65); set(11, 0, -1.3);
+    set(13, 0.25, 0.05); set(14, 0.25, -0.55); set(15, 0.25, -1.1);
+    set(17, 0.45, 0.15); set(18, 0.45, -0.4); set(19, 0.45, -0.9);
+    if (pinchDist === null) {
+      set(4, -0.6, -0.5); set(8, -0.2, -1.9); set(12, 0, -2.0); set(16, 0.25, -1.85); set(20, 0.45, -1.6);
+    } else {
+      // Center pinch point right at (cx, cy)
+      set(4, -pinchDist * 0.5, 0); set(8, pinchDist * 0.5, 0);
+      set(12, 0, 0.35); set(16, 0.25, 0.4); set(20, 0.45, 0.45);
+    }
+    return lm;
+  }
+
+  const tracker = new GestureTracker({ smoothingFrames: 1 });
+  const lvl = createLevel2State();
+  lvl.startPlaying();
+
+  const claw = lvl.getSnapshot().items.find((i) => i.id === 'claw');
+  const cx = claw.x / 1280;
+  const cy = claw.y / 720;
+
+  // 1. Hand A shines flashlight over claw to discover it
+  let g = tracker.update({ hands: [makeHand({ cx, cy })], dt: 0.05 });
+  lvl.update(0.05, g);
+
+  // 2. Hand A moves aside (0.28, 0.35) while Hand B pinches claw
+  const bottleHand = makeHand({ cx: 0.28, cy: 0.35 });
+  g = tracker.update({ hands: [bottleHand, makeHand({ cx, cy, pinchDist: 0.2 })], dt: 0.05 });
+  lvl.update(0.05, g);
+  assert.equal(lvl.getSnapshot().draggedSampleId, 'claw');
+
+  // 3. Hand B moves directly over Hand A's open palm (0.28, 0.35) and releases pinch
+  g = tracker.update({ hands: [bottleHand, makeHand({ cx: 0.28, cy: 0.35, pinchDist: 0.2 })], dt: 0.05 });
+  lvl.update(0.05, g);
+  g = tracker.update({ hands: [bottleHand, makeHand({ cx: 0.28, cy: 0.35, pinchDist: 0.68 })], dt: 0.05 });
+  lvl.update(0.05, g);
+
+  assert.equal(lvl.getSnapshot().samplesCount, 1, 'real 2-hand release over Hand A bottle must collect sample');
 });
