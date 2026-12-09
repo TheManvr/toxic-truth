@@ -1,0 +1,148 @@
+[
+  {
+    "id": "opening_1",
+    "title": "Chapter 1 — What He Shouldn't Have Seen",
+    "image": "assets/cutscenes/opening_1_dumping.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "Art has worked as an environmental field researcher at Veridex Lab for three years, testing soil, water, and forest plants."
+      },
+      {
+        "speaker": "Narrator",
+        "text": "Working late one night, he follows a company truck into the protected reserve — and sees workers rolling chemical barrels stamped with the Veridex Lab logo straight into the stream."
+      }
+    ]
+  },
+  {
+    "id": "opening_2",
+    "title": "Chapter 2 — Caught in the Shadows",
+    "image": "assets/cutscenes/opening_2_caught.png",
+    "lines": [
+      {
+        "speaker": "Dech",
+        "text": "Sir, it's Dech. Art followed the truck to the reserve. He saw the barrels go into the water."
+      },
+      {
+        "speaker": "Vikrom",
+        "text": "Firing him will raise questions. We've hidden this operation for years — we handle him quietly."
+      }
+    ]
+  },
+  {
+    "id": "opening_3",
+    "title": "Chapter 3 — The Trap Mission",
+    "image": "assets/cutscenes/opening_3_trap.png",
+    "lines": [
+      {
+        "speaker": "Vikrom",
+        "text": "Art, we need an urgent solo toxin reading in the north reserve tonight. Leave before dusk to catch the night readings."
+      },
+      {
+        "speaker": "Narrator",
+        "text": "Art senses something is off, yet agrees. Minutes before he drives out, Dech slips behind the van and slashes the front tire so it will blow miles inside the forest."
+      }
+    ]
+  },
+  {
+    "id": "level1_crash",
+    "title": "Level 1 — Crash Site (9:00 PM)",
+    "image": "assets/cutscenes/level1_crash.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "On the dirt forest road, the front tire explodes and the van flips into the ditch. No cell signal. Art pulls four working items from the wreck: a pistol with 12 bullets, a flashlight, a camera sample kit, and a gas mask."
+      },
+      {
+        "speaker": "Art",
+        "text": "Knife cuts on the tire... Vikrom set me up! Wait — what's moving in those bushes?!"
+      }
+    ]
+  },
+  {
+    "id": "level2_aftermath",
+    "title": "Level 2 — Evidence in the Dark",
+    "image": "assets/cutscenes/level2_aftermath.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "The mutated beast collapses. Staring at the twisted creature, Art realizes the chemicals have already poisoned the entire ecosystem."
+      },
+      {
+        "speaker": "Art",
+        "text": "I'm not running away empty-handed. Five photos of the dump site and five physical samples — that's what the police need to shut Veridex Lab down."
+      }
+    ]
+  },
+  {
+    "id": "level3_valley",
+    "title": "Level 3 — Toxic Fog",
+    "image": "assets/cutscenes/level3_valley.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "With ten pieces of evidence secured, the only path toward town cuts through a low valley choked with leaking chemical drums."
+      },
+      {
+        "speaker": "Art",
+        "text": "The mist is glowing neon green! I need my gas mask on fast — and I have to weave past the thickest smoke clouds."
+      }
+    ]
+  },
+  {
+    "id": "level4_tree",
+    "title": "Level 4 — Hunger at Midnight",
+    "image": "assets/cutscenes/level4_tree.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "Clear of the valley at last, Art staggers through the woods. Hours of fighting and running have drained his strength."
+      },
+      {
+        "speaker": "Art",
+        "text": "A wild fruit tree! Some of the fruit absorbed the toxins and rotted black — I have to catch only the fresh, ripe ones."
+      }
+    ]
+  },
+  {
+    "id": "level5_night",
+    "title": "Level 5 — Survive Until Dawn (3:00 AM)",
+    "image": "assets/cutscenes/level5_night.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "Nearly three in the morning. Another wave of toxic fog is drifting down the ridge, and Art is too exhausted to keep hiking."
+      },
+      {
+        "speaker": "Art",
+        "text": "Branches, broad leaves, and rope... If I assemble a sealed shelter before the mist rolls in, I can make it to sunrise."
+      }
+    ]
+  },
+  {
+    "id": "ending_dawn",
+    "title": "Dawn — Out of the Woods",
+    "image": "assets/cutscenes/ending_dawn.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "First light cuts through the canopy as the toxic haze finally scatters. Art emerges from his shelter, gripping his evidence case tightly, and walks into town."
+      }
+    ]
+  },
+  {
+    "id": "ending_justice",
+    "title": "Ending — Toxic Truth Exposed",
+    "image": "assets/cutscenes/ending_justice.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "At the police station, forensic labs confirm every photo and biological sample matches Veridex Lab's illegal chemical formula."
+      },
+      {
+        "speaker": "Narrator",
+        "text": "Director Vikrom and Dech are arrested, the company faces prosecution, and restoration teams move in to heal the forest. Time for your final vocabulary review!"
+      }
+    ]
+  }
+]

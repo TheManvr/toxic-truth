@@ -1,0 +1,317 @@
+[
+  {
+    "id": "flat_tire",
+    "level": 1,
+    "trigger": "level_clear",
+    "word": "flat tire",
+    "thai": "ยางแบน",
+    "example": "A knife cut caused a sudden flat tire on the forest road.",
+    "category": "vocab"
+  },
+  {
+    "id": "crash",
+    "level": 1,
+    "trigger": "level_clear",
+    "word": "crash",
+    "thai": "ชน/คว่ำ",
+    "example": "Art crawled out of the car right after the crash.",
+    "category": "vocab"
+  },
+  {
+    "id": "mutant",
+    "level": 1,
+    "trigger": "level_clear",
+    "word": "mutant",
+    "thai": "สิ่งกลายพันธุ์",
+    "example": "The toxic waste turned a wild animal into a dangerous mutant.",
+    "category": "vocab"
+  },
+  {
+    "id": "monster",
+    "level": 1,
+    "trigger": "level_clear",
+    "word": "monster",
+    "thai": "สัตว์ประหลาด",
+    "example": "A terrifying monster leaped out from the dark bushes.",
+    "category": "vocab"
+  },
+  {
+    "id": "bullet",
+    "level": 1,
+    "trigger": "level_clear",
+    "word": "bullet",
+    "thai": "กระสุน",
+    "example": "Every bullet counts when you only have twelve shots.",
+    "category": "vocab"
+  },
+  {
+    "id": "toxic_waste_barrel",
+    "level": 2,
+    "trigger": "photo",
+    "word": "toxic waste barrel",
+    "thai": "ถังขยะสารพิษ",
+    "example": "The company dumped toxic waste barrels into the forest stream.",
+    "category": "photo"
+  },
+  {
+    "id": "company_logo",
+    "level": 2,
+    "trigger": "photo",
+    "word": "company logo",
+    "thai": "โลโก้บริษัท",
+    "example": "Veridex Lab's company logo was still clearly painted on the drum.",
+    "category": "photo"
+  },
+  {
+    "id": "dead_fish",
+    "level": 2,
+    "trigger": "photo",
+    "word": "dead fish",
+    "thai": "ปลาตาย",
+    "example": "Dozens of dead fish washed up along the contaminated bank.",
+    "category": "photo"
+  },
+  {
+    "id": "polluted_water",
+    "level": 2,
+    "trigger": "photo",
+    "word": "polluted water",
+    "thai": "น้ำเสีย",
+    "example": "The polluted water glowed faintly green under the flashlight.",
+    "category": "photo"
+  },
+  {
+    "id": "footprint",
+    "level": 2,
+    "trigger": "photo",
+    "word": "footprint",
+    "thai": "รอยเท้า",
+    "example": "Heavy boot footprints led straight from the truck tracks to the creek.",
+    "category": "photo"
+  },
+  {
+    "id": "claw",
+    "level": 2,
+    "trigger": "sample",
+    "word": "claw",
+    "thai": "กรงเล็บ",
+    "example": "Art carefully sealed a mutated claw inside the specimen bottle.",
+    "category": "sample"
+  },
+  {
+    "id": "fang",
+    "level": 2,
+    "trigger": "sample",
+    "word": "fang",
+    "thai": "เขี้ยว",
+    "example": "A broken fang from the beast proved how severe the mutation was.",
+    "category": "sample"
+  },
+  {
+    "id": "scale",
+    "level": 2,
+    "trigger": "sample",
+    "word": "scale",
+    "thai": "เกล็ด",
+    "example": "Strange metallic scales covered parts of the creature's hide.",
+    "category": "sample"
+  },
+  {
+    "id": "venom",
+    "level": 2,
+    "trigger": "sample",
+    "word": "venom",
+    "thai": "พิษจากสัตว์",
+    "example": "Thick green venom dripped near the fallen creature's jaw.",
+    "category": "sample"
+  },
+  {
+    "id": "blood_sample",
+    "level": 2,
+    "trigger": "sample",
+    "word": "blood sample",
+    "thai": "ตัวอย่างเลือด",
+    "example": "A lab test on the blood sample will match the chemical formula.",
+    "category": "sample"
+  },
+  {
+    "id": "gas_mask",
+    "level": 3,
+    "trigger": "mask_on",
+    "word": "gas mask",
+    "thai": "หน้ากากกันแก๊ส",
+    "example": "Art strapped on his gas mask before stepping into the valley.",
+    "category": "vocab"
+  },
+  {
+    "id": "toxic_gas",
+    "level": 3,
+    "trigger": "fog_enter",
+    "word": "toxic gas",
+    "thai": "แก๊สพิษ",
+    "example": "Clouds of green toxic gas drifted out of the leaking drums.",
+    "category": "vocab"
+  },
+  {
+    "id": "breathe",
+    "level": 3,
+    "trigger": "level_clear",
+    "word": "breathe",
+    "thai": "หายใจ",
+    "example": "Without a filter, it is impossible to breathe inside the mist.",
+    "category": "vocab"
+  },
+  {
+    "id": "warning",
+    "level": 3,
+    "trigger": "mask_warning",
+    "word": "warning",
+    "thai": "คำเตือน",
+    "example": "The air sensor flashed a red warning before the fumes hit.",
+    "category": "vocab"
+  },
+  {
+    "id": "danger_zone",
+    "level": 3,
+    "trigger": "fog_enter",
+    "word": "danger zone",
+    "thai": "เขตอันตราย",
+    "example": "He kept moving forward to escape the danger zone before his air ran out.",
+    "category": "vocab"
+  },
+  {
+    "id": "fresh",
+    "level": 4,
+    "trigger": "first_fresh",
+    "word": "fresh",
+    "thai": "สด",
+    "example": "Only fresh, unspoiled fruit is safe to eat in this forest.",
+    "category": "vocab"
+  },
+  {
+    "id": "rotten",
+    "level": 4,
+    "trigger": "first_rotten",
+    "word": "rotten",
+    "thai": "เน่า",
+    "example": "Dark spots showed which fruit had turned rotten from the poison.",
+    "category": "vocab"
+  },
+  {
+    "id": "ripe",
+    "level": 4,
+    "trigger": "first_ripe",
+    "word": "ripe",
+    "thai": "สุก",
+    "example": "He caught a ripe golden fruit to restore his strength.",
+    "category": "vocab"
+  },
+  {
+    "id": "hungry",
+    "level": 4,
+    "trigger": "level_start",
+    "word": "hungry",
+    "thai": "หิว",
+    "example": "After hiking for hours in the dark, Art was exhausted and hungry.",
+    "category": "vocab"
+  },
+  {
+    "id": "fruit",
+    "level": 4,
+    "trigger": "first_fruit",
+    "word": "fruit",
+    "thai": "ผลไม้",
+    "example": "Wild fruit from the high branches kept him going through the night.",
+    "category": "vocab"
+  },
+  {
+    "id": "shelter",
+    "level": 5,
+    "trigger": "shelter_complete",
+    "word": "shelter",
+    "thai": "ที่พักพิง",
+    "example": "A sturdy shelter will shield Art from the drifting fog until sunrise.",
+    "category": "vocab"
+  },
+  {
+    "id": "branch",
+    "level": 5,
+    "trigger": "place_branch",
+    "word": "branch",
+    "thai": "กิ่งไม้",
+    "example": "He propped heavy wooden branches together to build the frame.",
+    "category": "vocab"
+  },
+  {
+    "id": "leaf",
+    "level": 5,
+    "trigger": "place_leaf",
+    "word": "leaf",
+    "thai": "ใบไม้",
+    "example": "Thick green leaves layered over the frame formed a tight roof.",
+    "category": "vocab"
+  },
+  {
+    "id": "rope",
+    "level": 5,
+    "trigger": "place_rope",
+    "word": "rope",
+    "thai": "เชือก",
+    "example": "Strong rope tied the wooden poles securely in place.",
+    "category": "vocab"
+  },
+  {
+    "id": "rest",
+    "level": 5,
+    "trigger": "shelter_complete",
+    "word": "rest",
+    "thai": "พักผ่อน",
+    "example": "Safe inside at last, Art could finally rest until dawn.",
+    "category": "vocab"
+  },
+  {
+    "id": "police",
+    "level": "ending",
+    "trigger": "ending",
+    "word": "police",
+    "thai": "ตำรวจ",
+    "example": "At sunrise, Art walked straight into the police station.",
+    "category": "vocab"
+  },
+  {
+    "id": "evidence",
+    "level": "ending",
+    "trigger": "ending",
+    "word": "evidence",
+    "thai": "หลักฐาน",
+    "example": "The photos and lab samples were undeniable evidence of the crime.",
+    "category": "vocab"
+  },
+  {
+    "id": "arrest",
+    "level": "ending",
+    "trigger": "ending",
+    "word": "arrest",
+    "thai": "จับกุม",
+    "example": "Officers moved quickly to arrest Vikrom and Dech at Veridex Lab.",
+    "category": "vocab"
+  },
+  {
+    "id": "expose",
+    "level": "ending",
+    "trigger": "ending",
+    "word": "expose",
+    "thai": "เปิดโปง",
+    "example": "Art risked his life to expose the company's illegal dumping.",
+    "category": "vocab"
+  },
+  {
+    "id": "justice",
+    "level": "ending",
+    "trigger": "ending",
+    "word": "justice",
+    "thai": "ความยุติธรรม",
+    "example": "Justice prevailed, and cleanup crews began restoring the forest.",
+    "category": "vocab"
+  }
+]
