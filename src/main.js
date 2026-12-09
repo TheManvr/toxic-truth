@@ -15,6 +15,7 @@ import { createLevel2Scene } from './scenes/level2Scene.js';
 import { createLevel3Scene } from './scenes/level3Scene.js';
 import { createLevel4Scene } from './scenes/level4Scene.js';
 import { createLevel5Scene } from './scenes/level5Scene.js';
+import { createEndingQuizScene, createSummaryScene } from './scenes/endingScene.js';
 
 const LOGICAL_W = 1280;
 const LOGICAL_H = 720;
@@ -48,25 +49,6 @@ function createAssetLoader() {
   }
 
   return { getImage, preloadList };
-}
-
-function createPlaceholderLevelScene(levelNum, gameState) {
-  return {
-    enter() {},
-    needsFace() { return false; },
-    getButtons() {
-      return [{ id: 'stub_finish', x: 490, y: 400, w: 300, h: 70, label: `Finish Level ${levelNum}`, variant: 'primary' }];
-    },
-    update(dt, input) {
-      if (input?.dwell?.clickedId === 'stub_finish') {
-        gameState.finishLevel(levelNum);
-      }
-    },
-    draw(ctx) {
-      ctx.fillStyle = '#08101c';
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    },
-  };
 }
 
 async function boot() {
@@ -120,8 +102,8 @@ async function boot() {
     LEVEL_3: createLevel3Scene(shared),
     LEVEL_4: createLevel4Scene(shared),
     LEVEL_5: createLevel5Scene(shared),
-    ENDING_QUIZ: createPlaceholderLevelScene(6, gameState),
-    SUMMARY: createPlaceholderLevelScene(6, gameState),
+    ENDING_QUIZ: createEndingQuizScene(shared),
+    SUMMARY: createSummaryScene(shared),
   };
 
   // Mouse & keyboard state (active on Title click or when Mouse Fallback enabled)
