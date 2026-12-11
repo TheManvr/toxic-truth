@@ -1,0 +1,7 @@
+tests/
+docs/
+scripts/
+start-game.bat
+GDD.md
+.superpowers/
+*.log
