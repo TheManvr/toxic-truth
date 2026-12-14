@@ -21,6 +21,8 @@ test('linear game progression walks Title -> Calibration -> 10 Cutscenes & 5 Lev
   gs.advanceCutscene();
   assert.equal(gs.getSnapshot().cutsceneId, 'opening_3');
   gs.advanceCutscene();
+  assert.equal(gs.getSnapshot().cutsceneId, 'opening_4_drive_crash');
+  gs.advanceCutscene();
   assert.equal(gs.getSnapshot().cutsceneId, 'level1_crash');
 
   gs.advanceCutscene();

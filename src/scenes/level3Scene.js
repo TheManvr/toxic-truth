@@ -239,21 +239,21 @@ function drawResearcher(ctx, x, y, maskOn) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Head — pale-tan skin tone (ผิวแทนซีด)
+  // Head — rounder youthful pale-tan face (หน้ากลมขึ้น ผิวแทนซีด)
   ctx.fillStyle = '#cbb094';
   ctx.beginPath();
-  ctx.arc(0, -10, 20, 0, Math.PI * 2);
+  ctx.ellipse(0, -10, 22.5, 20.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Short dark hair (ผมสั้น)
   ctx.fillStyle = '#151c26';
   ctx.beginPath();
-  ctx.arc(0, -15, 20.5, Math.PI * 1.05, -0.05);
-  ctx.lineTo(18, -14);
-  ctx.lineTo(12, -20);
+  ctx.ellipse(0, -16, 22.5, 16, 0, Math.PI * 1.04, -0.04);
+  ctx.lineTo(20, -14);
+  ctx.lineTo(13, -20);
   ctx.lineTo(0, -18);
   ctx.lineTo(-14, -20);
-  ctx.lineTo(-19, -13);
+  ctx.lineTo(-21, -13);
   ctx.closePath();
   ctx.fill();
 

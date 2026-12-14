@@ -51,7 +51,8 @@
     "word": "toxic waste barrel",
     "thai": "ถังขยะสารพิษ",
     "example": "The company dumped toxic waste barrels into the forest stream.",
-    "category": "photo"
+    "category": "photo",
+    "image": "assets/evidence/toxic_waste_barrel.png"
   },
   {
     "id": "company_logo",
@@ -60,7 +61,8 @@
     "word": "company logo",
     "thai": "โลโก้บริษัท",
     "example": "Veridex Lab's company logo was still clearly painted on the drum.",
-    "category": "photo"
+    "category": "photo",
+    "image": "assets/evidence/company_logo.png"
   },
   {
     "id": "dead_fish",
@@ -69,7 +71,8 @@
     "word": "dead fish",
     "thai": "ปลาตาย",
     "example": "Dozens of dead fish washed up along the contaminated bank.",
-    "category": "photo"
+    "category": "photo",
+    "image": "assets/evidence/dead_fish.png"
   },
   {
     "id": "polluted_water",
@@ -78,7 +81,8 @@
     "word": "polluted water",
     "thai": "น้ำเสีย",
     "example": "The polluted water glowed faintly green under the flashlight.",
-    "category": "photo"
+    "category": "photo",
+    "image": "assets/evidence/polluted_water.png"
   },
   {
     "id": "footprint",
@@ -87,7 +91,8 @@
     "word": "footprint",
     "thai": "รอยเท้า",
     "example": "Heavy boot footprints led straight from the truck tracks to the creek.",
-    "category": "photo"
+    "category": "photo",
+    "image": "assets/evidence/footprint.png"
   },
   {
     "id": "claw",
@@ -96,7 +101,8 @@
     "word": "claw",
     "thai": "กรงเล็บ",
     "example": "Art carefully sealed a mutated claw inside the specimen bottle.",
-    "category": "sample"
+    "category": "sample",
+    "image": "assets/evidence/claw.png"
   },
   {
     "id": "fang",
@@ -105,7 +111,8 @@
     "word": "fang",
     "thai": "เขี้ยว",
     "example": "A broken fang from the beast proved how severe the mutation was.",
-    "category": "sample"
+    "category": "sample",
+    "image": "assets/evidence/fang.png"
   },
   {
     "id": "scale",
@@ -114,7 +121,8 @@
     "word": "scale",
     "thai": "เกล็ด",
     "example": "Strange metallic scales covered parts of the creature's hide.",
-    "category": "sample"
+    "category": "sample",
+    "image": "assets/evidence/scale.png"
   },
   {
     "id": "venom",
@@ -123,7 +131,8 @@
     "word": "venom",
     "thai": "พิษจากสัตว์",
     "example": "Thick green venom dripped near the fallen creature's jaw.",
-    "category": "sample"
+    "category": "sample",
+    "image": "assets/evidence/venom.png"
   },
   {
     "id": "blood_sample",
@@ -132,7 +141,8 @@
     "word": "blood sample",
     "thai": "ตัวอย่างเลือด",
     "example": "A lab test on the blood sample will match the chemical formula.",
-    "category": "sample"
+    "category": "sample",
+    "image": "assets/evidence/blood_sample.png"
   },
   {
     "id": "gas_mask",

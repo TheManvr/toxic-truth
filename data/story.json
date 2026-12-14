@@ -45,17 +45,36 @@
     ]
   },
   {
+    "id": "opening_4_drive_crash",
+    "title": "Chapter 4 — Ambush on the Dirt Road (9:00 PM)",
+    "image": "assets/cutscenes/opening_4_drive_crash.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "Deep inside the rain-slicked forest road, a deafening BANG rips through the front axle. Dech's sabotaged tire shreds apart in sparks and mud!"
+      },
+      {
+        "speaker": "Art",
+        "text": "Whoa — the wheel locked up! I can't hold it —!!"
+      },
+      {
+        "speaker": "Narrator",
+        "text": "The research van skids violently off the muddy embankment and flips upside down into the dark ditch."
+      }
+    ]
+  },
+  {
     "id": "level1_crash",
-    "title": "Level 1 — Crash Site (9:00 PM)",
+    "title": "Level 1 — Crash Site Ambush",
     "image": "assets/cutscenes/level1_crash.png",
     "lines": [
       {
         "speaker": "Narrator",
-        "text": "On the dirt forest road, the front tire explodes and the van flips into the ditch. No cell signal. Art pulls four working items from the wreck: a pistol with 12 bullets, a flashlight, a camera sample kit, and a gas mask."
+        "text": "Bruised and dizzy with no cell signal, Art crawls out of the wreck clutching four working items: a pistol with 12 bullets, a flashlight, a camera sample kit, and a gas mask."
       },
       {
         "speaker": "Art",
-        "text": "Knife cuts on the tire... Vikrom set me up! Wait — what's moving in those bushes?!"
+        "text": "Clean knife cuts on the tire... Vikrom set me up! Wait — something monstrous is leaping out of the trees!!"
       }
     ]
   },

@@ -1,6 +1,6 @@
 import { drawDwellButton, drawRoundRect, wrapText, FONT_DISPLAY, FONT_BODY } from './dwellButton.js';
 
-export function createVocabCardController(audio) {
+export function createVocabCardController(audio, assets = null) {
   let toast = null; // { entry, remaining }
   const toastQueue = [];
 
@@ -132,7 +132,7 @@ export function createVocabCardController(audio) {
       return;
     }
     if (centered) {
-      drawCenteredCard(ctx, centered);
+      drawCenteredCard(ctx, centered, assets);
     }
     if (toast) {
       drawTopToast(ctx, toast);
@@ -187,39 +187,58 @@ function drawTopToast(ctx, toast) {
   ctx.restore();
 }
 
-function drawCenteredCard(ctx, centered) {
+function drawCenteredCard(ctx, centered, assets) {
   const { entry, remaining } = centered;
-  const w = 560;
-  const h = 230;
+  const thumb = entry.image && assets ? assets.getImage(entry.image) : null;
+  const w = thumb ? 680 : 560;
+  const h = 236;
   const x = (1280 - w) / 2;
   const y = (720 - h) / 2 - 20;
 
   ctx.save();
   drawRoundRect(ctx, x, y, w, h, 18);
-  ctx.fillStyle = 'rgba(8, 20, 36, 0.95)';
+  ctx.fillStyle = 'rgba(8, 20, 36, 0.96)';
   ctx.fill();
   ctx.strokeStyle = '#ffc845';
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  if (thumb) {
+    const ix = x + 24;
+    const iy = y + 30;
+    const isize = 166;
+    ctx.save();
+    drawRoundRect(ctx, ix, iy, isize, isize, 14);
+    ctx.clip();
+    ctx.drawImage(thumb, ix, iy, isize, isize);
+    ctx.restore();
+    drawRoundRect(ctx, ix, iy, isize, isize, 14);
+    ctx.strokeStyle = entry.category === 'sample' ? '#39ff6a' : '#ffc845';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  const textCenterX = thumb ? x + 212 + (w - 232) / 2 : x + w / 2;
+  const textMaxW = thumb ? w - 256 : w - 64;
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `700 14px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#39ff6a';
   const badge = entry.category === 'photo' ? 'EVIDENCE PHOTOGRAPHED' : entry.category === 'sample' ? 'SAMPLE COLLECTED' : 'VOCABULARY UNLOCKED';
-  ctx.fillText(badge, x + w / 2, y + 32);
+  ctx.fillText(badge, textCenterX, y + 34);
 
-  ctx.font = `700 36px ${FONT_DISPLAY}`;
+  ctx.font = `700 34px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(entry.word, x + w / 2, y + 82);
+  ctx.fillText(entry.word, textCenterX, y + 82);
 
   ctx.font = `700 28px ${FONT_BODY}`;
   ctx.fillStyle = '#ffc845';
-  ctx.fillText(entry.thai, x + w / 2, y + 126);
+  ctx.fillText(entry.thai, textCenterX, y + 126);
 
-  ctx.font = `400 17px ${FONT_DISPLAY}`;
+  ctx.font = `400 16px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#c5dcf3';
-  wrapText(ctx, `"${entry.example}"`, x + w / 2, y + 168, w - 64, 24, 'center');
+  wrapText(ctx, `"${entry.example}"`, textCenterX, y + 168, textMaxW, 23, 'center');
 
   // Bottom countdown bar
   ctx.fillStyle = '#ffc845';

@@ -65,6 +65,7 @@ async function boot() {
   const assets = createAssetLoader();
   assets.preloadList([
     ...storyList.map((s) => s.image),
+    ...vocabList.filter((v) => v.image).map((v) => v.image),
     'assets/backgrounds/title_forest.png',
     'assets/backgrounds/level1_bushes.png',
     'assets/backgrounds/level2_ground.png',
@@ -72,6 +73,9 @@ async function boot() {
     'assets/backgrounds/level4_canopy.png',
     'assets/backgrounds/level5_clearing.png',
     'assets/backgrounds/ending_station.png',
+    'assets/sprites/mutant_1.png',
+    'assets/sprites/mutant_2.png',
+    'assets/sprites/mutant_3.png',
     'assets/sprites/mutant_boss.png',
   ]);
 
@@ -79,8 +83,8 @@ async function boot() {
   const inputAdapter = createInputAdapter();
   const gameState = createGameState(vocabList);
   const audio = createAudioEngine();
-  const vocabCard = createVocabCardController(audio);
-  const pauseOverlay = createPauseOverlay({ audio, inputAdapter, vocabStore: gameState.vocab });
+  const vocabCard = createVocabCardController(audio, assets);
+  const pauseOverlay = createPauseOverlay({ audio, inputAdapter, vocabStore: gameState.vocab, assets });
 
   const shared = {
     audio,

@@ -7,6 +7,7 @@ const EXPECTED_CUTSCENE_IDS = [
   'opening_1',
   'opening_2',
   'opening_3',
+  'opening_4_drive_crash',
   'level1_crash',
   'level2_aftermath',
   'level3_valley',
@@ -73,11 +74,17 @@ test('data/vocab.json contains all 35 canonical entries and valid categories', a
   const samples = list.filter((e) => e.level === 2 && e.category === 'sample');
   assert.equal(photos.length, 5);
   assert.equal(samples.length, 5);
+  for (const item of [...photos, ...samples]) {
+    assert.ok(
+      typeof item.image === 'string' && item.image.startsWith('assets/evidence/') && item.image.endsWith('.png'),
+      `Level 2 item "${item.id}" must have an assets/evidence/*.png image path`
+    );
+  }
 });
 
-test('data/story.json contains all 11 English transition cutscenes including company arrest', async () => {
+test('data/story.json contains all 12 English transition cutscenes including drive crash and company arrest', async () => {
   const story = JSON.parse(await fs.readFile('data/story.json', 'utf8'));
-  assert.equal(story.length, 11);
+  assert.equal(story.length, 12);
   assert.deepEqual(story.map((s) => s.id), EXPECTED_CUTSCENE_IDS);
   for (const scene of story) {
     assert.ok(scene.image.startsWith('assets/cutscenes/'));

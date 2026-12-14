@@ -2,6 +2,13 @@ import { createLevel1State } from '../levels/level1Logic.js';
 import { drawDwellButton, drawRoundRect, wrapText, FONT_DISPLAY } from '../ui/dwellButton.js';
 import { drawHud } from '../ui/hud.js';
 
+const MUTANT_SPRITES = [
+  'assets/sprites/mutant_1.png',
+  'assets/sprites/mutant_2.png',
+  'assets/sprites/mutant_3.png',
+  'assets/sprites/mutant_boss.png',
+];
+
 export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
   let logic = null;
   let muzzleFlash = 0;
@@ -126,9 +133,10 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
     ctx.fillStyle = beam;
     ctx.fillRect(0, 0, 1280, 720);
 
-    // Mutant creature behind/above bushes
+    // Mutant creature behind/above bushes (4 distinct terrifying variants, never repeating consecutively)
     if (snap.mutant.state !== 'hidden' && snap.mutant.state !== 'dead') {
-      const bossImg = assets.getImage('assets/sprites/mutant_boss.png');
+      const spritePath = MUTANT_SPRITES[(snap.mutant.variant || 0) % MUTANT_SPRITES.length];
+      const bossImg = assets.getImage(spritePath) || assets.getImage('assets/sprites/mutant_boss.png');
       drawMutant(ctx, snap.mutant, time, bossImg);
     }
 

@@ -112,7 +112,8 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
     // 2. Draw ONLY the active mini-game's items (5 photos in stage 1, OR 5 samples in stage 2)
     for (const item of activeItems) {
       if (snap.draggedSampleId === item.id) continue;
-      drawEvidenceItem(ctx, item, time, snap.photoTargetId === item.id ? snap.photoHoldProgress : 0);
+      const thumb = assets.getImage(`assets/evidence/${item.id}.png`);
+      drawEvidenceItem(ctx, item, time, snap.photoTargetId === item.id ? snap.photoHoldProgress : 0, false, thumb);
     }
 
     // 3. Darkness fog-of-war mask with radial flashlight cone + discovered halos
@@ -193,7 +194,8 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        drawEvidenceItem(ctx, { ...item, x: snap.dragPos.x, y: snap.dragPos.y - 10 }, time, 0, true);
+        const thumb = assets.getImage(`assets/evidence/${item.id}.png`);
+        drawEvidenceItem(ctx, { ...item, x: snap.dragPos.x, y: snap.dragPos.y - 10 }, time, 0, true, thumb);
       }
     }
 
@@ -314,7 +316,7 @@ function drawCameraViewfinder(ctx, camFrame, lockedId, progress, inputMode) {
   ctx.restore();
 }
 
-function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
+function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, thumbImg = null) {
   const pulse = 1 + Math.sin(time * 4 + item.x * 0.02) * 0.08;
   const isPhoto = item.kind === 'photo';
   const accent = item.collected ? '#4ade80' : isPhoto ? '#ffc845' : '#39ff6a';
@@ -322,54 +324,75 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
   ctx.save();
   ctx.translate(item.x, item.y);
   if (isDragging) {
-    ctx.scale(1.22, 1.22);
+    ctx.scale(1.24, 1.24);
     ctx.shadowColor = '#39ff6a';
     ctx.shadowBlur = 22;
   }
 
-  const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 56 * pulse);
-  glow.addColorStop(0, item.collected ? 'rgba(74, 222, 128, 0.25)' : isPhoto ? 'rgba(255, 200, 69, 0.38)' : 'rgba(57, 255, 106, 0.38)');
+  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 62 * pulse);
+  glow.addColorStop(0, item.collected ? 'rgba(74, 222, 128, 0.25)' : isPhoto ? 'rgba(255, 200, 69, 0.42)' : 'rgba(57, 255, 106, 0.42)');
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, 56 * pulse, 0, Math.PI * 2);
+  ctx.arc(0, 0, 62 * pulse, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = isDragging ? 'rgba(25, 58, 42, 0.96)' : 'rgba(12, 26, 40, 0.9)';
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = isDragging ? 3.5 : 2.5;
+  const radius = 38;
+  ctx.fillStyle = isDragging ? 'rgba(25, 58, 42, 0.96)' : 'rgba(12, 26, 40, 0.92)';
   ctx.beginPath();
-  ctx.arc(0, 0, 32, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
+
+  if (thumbImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 2, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(thumbImg, -radius, -radius, radius * 2, radius * 2);
+    if (item.collected) {
+      ctx.fillStyle = 'rgba(10, 38, 22, 0.52)';
+      ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    }
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = isDragging ? 4 : 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  ctx.fillStyle = accent;
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 2.5;
   if (item.collected) {
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(-12, 1);
-    ctx.lineTo(-3, 10);
-    ctx.lineTo(14, -10);
+    ctx.moveTo(-13, 1);
+    ctx.lineTo(-3, 11);
+    ctx.lineTo(15, -11);
     ctx.stroke();
-  } else if (isPhoto) {
-    drawRoundRect(ctx, -15, -9, 30, 20, 4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 1, 6, 0, Math.PI * 2);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.quadraticCurveTo(13, 2, 0, 14);
-    ctx.quadraticCurveTo(-13, 2, 0, -14);
-    ctx.fill();
+  } else if (!thumbImg) {
+    ctx.fillStyle = accent;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    if (isPhoto) {
+      drawRoundRect(ctx, -15, -9, 30, 20, 4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 1, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.quadraticCurveTo(13, 2, 0, 14);
+      ctx.quadraticCurveTo(-13, 2, 0, -14);
+      ctx.fill();
+    }
   }
 
   if (photoProgress > 0) {
     ctx.beginPath();
-    ctx.arc(0, 0, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * photoProgress);
+    ctx.arc(0, 0, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * photoProgress);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     ctx.stroke();
@@ -379,7 +402,7 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
     ctx.font = `700 13px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = item.collected ? '#86efac' : '#f1f7ff';
-    ctx.fillText(isDragging ? `PICKED UP: ${item.label}` : item.label, 0, 50);
+    ctx.fillText(isDragging ? `PICKED UP: ${item.label}` : item.label, 0, 56);
   }
   ctx.restore();
 }

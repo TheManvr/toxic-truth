@@ -12,10 +12,13 @@ export function createLevel1State(rng = Math.random) {
   let mutantHp = maxMutantHp;
   let failReason = '';
   let lastLane = -1;
+  let variantCursor = 0;
+  const VARIANT_COUNT = 4;
 
   const mutant = {
     state: 'hidden', // 'hidden' | 'emerging' | 'telegraph' | 'lunging' | 'hit' | 'dead'
     lane: 1,
+    variant: 0,
     x: LANES[1].x,
     y: LANES[1].y,
     radius: 75,
@@ -30,6 +33,8 @@ export function createLevel1State(rng = Math.random) {
     }
     lastLane = idx;
     mutant.lane = idx;
+    mutant.variant = variantCursor % VARIANT_COUNT;
+    variantCursor += 1;
     mutant.x = LANES[idx].x;
     mutant.y = LANES[idx].y;
   }

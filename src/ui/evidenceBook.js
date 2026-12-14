@@ -1,6 +1,6 @@
 import { drawDwellButton, drawRoundRect, wrapText, FONT_DISPLAY, FONT_BODY } from './dwellButton.js';
 
-export function createPauseOverlay({ audio, inputAdapter, vocabStore }) {
+export function createPauseOverlay({ audio, inputAdapter, vocabStore, assets = null }) {
   let openFlag = false;
   let tab = 'menu'; // 'menu' | 'evidence'
   let page = 0;
@@ -141,7 +141,7 @@ export function createPauseOverlay({ audio, inputAdapter, vocabStore }) {
         drawDwellButton(ctx, btn, dwellState);
       }
     } else {
-      drawEvidenceBookView(ctx, vocabStore, page, ITEMS_PER_PAGE, buttons, dwellState);
+      drawEvidenceBookView(ctx, vocabStore, page, ITEMS_PER_PAGE, buttons, dwellState, assets);
     }
     ctx.restore();
   }
@@ -156,7 +156,7 @@ export function createPauseOverlay({ audio, inputAdapter, vocabStore }) {
   };
 }
 
-function drawEvidenceBookView(ctx, vocabStore, page, perPage, buttons, dwellState) {
+function drawEvidenceBookView(ctx, vocabStore, page, perPage, buttons, dwellState, assets) {
   const all = vocabStore.getAll();
   const photos = all.filter((e) => e.category === 'photo');
   const samples = all.filter((e) => e.category === 'sample');
@@ -213,18 +213,33 @@ function drawEvidenceBookView(ctx, vocabStore, page, perPage, buttons, dwellStat
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
+      const thumb = entry.image && assets ? assets.getImage(entry.image) : null;
+      const textX = thumb ? x + 106 : x + 20;
+      const maxExampleW = thumb ? 310 : 395;
+      if (thumb) {
+        ctx.save();
+        drawRoundRect(ctx, x + 14, y + 16, 80, 80, 10);
+        ctx.clip();
+        ctx.drawImage(thumb, x + 14, y + 16, 80, 80);
+        ctx.restore();
+        drawRoundRect(ctx, x + 14, y + 16, 80, 80, 10);
+        ctx.strokeStyle = entry.category === 'sample' ? '#39ff6a' : '#ffc845';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
       ctx.textAlign = 'left';
       ctx.font = `700 22px ${FONT_DISPLAY}`;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(entry.word, x + 20, y + 32);
+      ctx.fillText(entry.word, textX, y + 32);
 
       ctx.font = `700 18px ${FONT_BODY}`;
       ctx.fillStyle = '#ffc845';
-      ctx.fillText(entry.thai, x + 20, y + 60);
+      ctx.fillText(entry.thai, textX, y + 60);
 
       ctx.font = `400 14px ${FONT_DISPLAY}`;
       ctx.fillStyle = '#a8c6e5';
-      wrapText(ctx, entry.example, x + 20, y + 86, 395, 18, 'left');
+      wrapText(ctx, entry.example, textX, y + 86, maxExampleW, 18, 'left');
     });
   }
 

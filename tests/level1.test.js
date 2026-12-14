@@ -121,4 +121,6 @@ test('Level 1 hidden bush telegraph warns at the exact lane where the mutant eme
   assert.notEqual(nextHiddenLane, null);
   const nextEmerged = advanceUntilVisible(lvl);
   assert.equal(nextEmerged.mutant.lane, nextHiddenLane, 'second emerge lane must match hidden telegraph lane');
+  assert.equal(typeof emergedSnap.mutant.variant, 'number');
+  assert.notEqual(nextEmerged.mutant.variant, emergedSnap.mutant.variant, 'each mutant appearance must use a distinct monster face');
 });

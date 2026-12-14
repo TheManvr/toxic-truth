@@ -4,6 +4,7 @@ const SEQUENCE = [
   { screen: 'CUTSCENE', cutsceneId: 'opening_1' },
   { screen: 'CUTSCENE', cutsceneId: 'opening_2' },
   { screen: 'CUTSCENE', cutsceneId: 'opening_3' },
+  { screen: 'CUTSCENE', cutsceneId: 'opening_4_drive_crash' },
   { screen: 'CUTSCENE', cutsceneId: 'level1_crash' },
   { screen: 'LEVEL_1', level: 1 },
   { screen: 'CUTSCENE', cutsceneId: 'level2_aftermath' },
