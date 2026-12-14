@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_THRESHOLDS,
   handScale,
+  remapActiveZone,
   isOpenPalm,
-  isFingerGunPose,
+  isClosedFist,
   PointSmoother,
   GestureTracker,
 } from '../src/gestures.js';
@@ -23,7 +24,6 @@ function makeHand({
   const set = (i, ox, oy) => {
     lm[i] = { x: cx + ox * scale, y: cy + oy * scale, z: 0 };
   };
-  // Wrist (0) and MCPs (5, 9, 13, 17)
   set(0, 0, 1.0);
   set(1, -0.35, 0.7);
   set(2, -0.45, 0.35);
@@ -52,17 +52,16 @@ function makeHand({
   return lm;
 }
 
-function makeFingerGun({ cx = 0.5, cy = 0.5, scale = 0.1, thumbToIndexMcp = 0.9 } = {}) {
-  // Index MCP (5) is at (-0.25, 0.0); place thumb tip (4) directly above at distance thumbToIndexMcp * scale
+function makeClosedFist({ cx = 0.5, cy = 0.5, scale = 0.1 } = {}) {
   return makeHand({
     cx,
     cy,
     scale,
-    thumbTipOffset: [-0.25, -thumbToIndexMcp],
-    indexTipOffset: [-0.25, -1.9],
-    middleTipOffset: [0.0, 0.35],
-    ringTipOffset: [0.25, 0.4],
-    pinkyTipOffset: [0.45, 0.45],
+    thumbTipOffset: [-0.15, -0.1],
+    indexTipOffset: [-0.22, 0.25],
+    middleTipOffset: [0.0, 0.25],
+    ringTipOffset: [0.22, 0.28],
+    pinkyTipOffset: [0.42, 0.35],
   });
 }
 
@@ -87,6 +86,14 @@ function makeFace(noseX = 0.5, noseY = 0.45) {
   return face;
 }
 
+test('remapActiveZone expands comfortable inner webcam region to full [0, 1] screen edges', () => {
+  assert.equal(remapActiveZone(0.16, 0.16), 0);
+  assert.equal(remapActiveZone(0.84, 0.16), 1);
+  assert.ok(Math.abs(remapActiveZone(0.5, 0.16) - 0.5) < 1e-6);
+  assert.equal(remapActiveZone(0.05, 0.16), 0);
+  assert.equal(remapActiveZone(0.95, 0.16), 1);
+});
+
 test('handScale clamps degenerate near-zero landmarks to 0.02 and avoids NaN', () => {
   const collapsed = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
   collapsed[9] = { x: 0.50005, y: 0.50005, z: 0 };
@@ -108,47 +115,51 @@ test('PointSmoother averages over configured window', () => {
   assert.ok(Math.abs(p.y - 0.3) < 1e-6);
 });
 
-test('isOpenPalm distinguishes open hand from curled/pinching hand', () => {
+test('isOpenPalm is forgiving (allows slightly relaxed pinky/thumb) and isClosedFist detects fist cleanly', () => {
   assert.equal(isOpenPalm(makeHand()), true);
+  // Relaxed open hand with pinky slightly curled still counts as open palm
+  assert.equal(isOpenPalm(makeHand({ pinkyTipOffset: [0.45, -0.1] })), true);
   assert.equal(isOpenPalm(makePinchHand({ pinchDist: 0.2 })), false);
-  assert.equal(isOpenPalm(makeFingerGun()), false);
+  assert.equal(isOpenPalm(makeClosedFist()), false);
+
+  assert.equal(isClosedFist(makeClosedFist()), true);
+  assert.equal(isClosedFist(makeHand()), false);
 });
 
-test('shoot requires release past shootExit before refiring and stabilizes aim on pull', () => {
-  const tracker = new GestureTracker();
-  // Prime aim at cx = 0.4
-  const ready = makeFingerGun({ cx: 0.4, cy: 0.5, thumbToIndexMcp: 0.9 });
-  let frame = tracker.update({ hands: [ready], face: null, dt: 0.016 });
+test('shoot fires on Open Hand -> Closed Fist, stabilizes aim on palm center, and requires reopening before next shot', () => {
+  const tracker = new GestureTracker({ smoothingFrames: 1, activeMargin: 0 });
+
+  // 1. Open palm arms the shot and aims steadily at palm center (0.4, 0.5)
+  const open = makeHand({ cx: 0.4, cy: 0.5 });
+  let frame = tracker.update({ hands: [open], face: null, dt: 0.016 });
+  assert.equal(frame.shootFired, false);
+  assert.ok(Math.abs(frame.aim.x - 0.4) < 1e-6, 'aim should track palm center');
+  assert.ok(Math.abs(frame.aim.y - 0.5) < 1e-6);
   const aimBeforeShot = { ...frame.aim };
-  assert.equal(frame.shootFired, false);
 
-  // Pull trigger (0.48 < 0.55) with sudden hand jerk cx=0.46 -> should fire and freeze aim
-  const firing = makeFingerGun({ cx: 0.46, cy: 0.5, thumbToIndexMcp: 0.48 });
-  frame = tracker.update({ hands: [firing], face: null, dt: 0.016 });
+  // 2. Clench into a fist (even with slight hand jerk to 0.45) -> fires 1 shot and freezes aim!
+  const fist = makeClosedFist({ cx: 0.45, cy: 0.52 });
+  frame = tracker.update({ hands: [fist], face: null, dt: 0.016 });
   assert.equal(frame.shootFired, true);
-  assert.ok(Math.abs(frame.aim.x - aimBeforeShot.x) < 1e-6, 'aim should freeze briefly on trigger pull');
+  assert.ok(Math.abs(frame.aim.x - aimBeforeShot.x) < 1e-6, 'aim should freeze briefly on fist clench');
 
-  // Still holding trigger -> must not refire
-  frame = tracker.update({ hands: [firing], face: null, dt: 0.016 });
+  // 3. Staying in a fist -> must NOT refire
+  frame = tracker.update({ hands: [fist], face: null, dt: 0.016 });
   assert.equal(frame.shootFired, false);
 
-  // Partial release (0.65 < shootExit 0.72) -> still must not re-arm
-  const partial = makeFingerGun({ cx: 0.46, cy: 0.5, thumbToIndexMcp: 0.65 });
-  tracker.update({ hands: [partial], face: null, dt: 0.016 });
-  frame = tracker.update({ hands: [firing], face: null, dt: 0.016 });
+  // 4. Open hand again -> re-arms without firing
+  frame = tracker.update({ hands: [makeHand({ cx: 0.45, cy: 0.52 })], face: null, dt: 0.016 });
   assert.equal(frame.shootFired, false);
 
-  // Full release (0.85 > 0.72) then pull again -> fires second shot
-  const released = makeFingerGun({ cx: 0.46, cy: 0.5, thumbToIndexMcp: 0.85 });
-  tracker.update({ hands: [released], face: null, dt: 0.016 });
-  frame = tracker.update({ hands: [firing], face: null, dt: 0.016 });
+  // 5. Clench fist again -> fires second shot!
+  frame = tracker.update({ hands: [fist], face: null, dt: 0.016 });
   assert.equal(frame.shootFired, true);
 });
 
-test('pinch tracks hold duration with hysteresis and separates roles across 2 hands', () => {
-  const tracker = new GestureTracker();
+test('pinch tracks hold duration with forgiving hysteresis and separates roles across 2 hands', () => {
+  const tracker = new GestureTracker({ activeMargin: 0 });
   const palmHand = makeHand({ cx: 0.25, cy: 0.5 });
-  const pinchHand = makePinchHand({ cx: 0.7, cy: 0.5, pinchDist: 0.25 });
+  const pinchHand = makePinchHand({ cx: 0.7, cy: 0.5, pinchDist: 0.42 });
 
   let frame = tracker.update({ hands: [palmHand, pinchHand], face: null, dt: 0.25 });
   assert.equal(frame.handsCount, 2);
@@ -157,22 +168,21 @@ test('pinch tracks hold duration with hysteresis and separates roles across 2 ha
   assert.ok(frame.openPalm && Math.abs(frame.openPalm.x - 0.25) < 0.05);
   assert.ok(frame.secondaryOpenPalm && Math.abs(frame.secondaryOpenPalm.x - 0.25) < 0.05);
 
-  // Mid hysteresis distance (0.45 between 0.38 and 0.52) stays pinched
-  const midPinch = makePinchHand({ cx: 0.7, cy: 0.5, pinchDist: 0.45 });
+  // Mid hysteresis distance (0.56 between 0.48 and 0.66) stays pinched
+  const midPinch = makePinchHand({ cx: 0.7, cy: 0.5, pinchDist: 0.56 });
   frame = tracker.update({ hands: [palmHand, midPinch], face: null, dt: 0.3 });
   assert.equal(frame.pinch.active, true);
   assert.ok(frame.pinch.holdSec >= DEFAULT_THRESHOLDS.photoHoldSec);
 
-  // Open beyond 0.52 releases
-  const openPinch = makePinchHand({ cx: 0.7, cy: 0.5, pinchDist: 0.7 });
+  // Open beyond 0.66 releases
+  const openPinch = makePinchHand({ cx: 0.7, cy: 0.5, pinchDist: 0.78 });
   frame = tracker.update({ hands: [palmHand, openPinch], face: null, dt: 0.05 });
   assert.equal(frame.pinch.active, false);
   assert.equal(frame.pinch.justReleased, true);
 });
 
-test('gasMask completes 1.0s hold even when hands occlude FaceLandmarker (2.5s cache)', () => {
-  const tracker = new GestureTracker();
-  // Frame 0: face visible at (0.5, 0.45)
+test('gasMask completes hold even when hands occlude FaceLandmarker (2.5s cache)', () => {
+  const tracker = new GestureTracker({ activeMargin: 0 });
   tracker.update({ hands: [], face: makeFace(0.5, 0.45), dt: 0.016 });
 
   const leftPalm = makeHand({ cx: 0.45, cy: 0.47 });
@@ -180,13 +190,12 @@ test('gasMask completes 1.0s hold even when hands occlude FaceLandmarker (2.5s c
 
   let triggeredCount = 0;
   for (let i = 0; i < 12; i++) {
-    // Face landmarks dropped (null) due to both hands covering nose/mouth!
     const frame = tracker.update({ hands: [leftPalm, rightPalm], face: null, dt: 0.1 });
     if (frame.gasMask.triggered) triggeredCount++;
   }
-  assert.equal(triggeredCount, 1, 'mask must trigger exactly once after 1.0s without refiring');
+  assert.equal(triggeredCount, 1, 'mask must trigger exactly once without refiring');
 
-  // After 2.6s with no face and no hands, cache expires so putting hands up cannot falsely trigger
+  // After 2.6s with no face and no hands, cache expires
   tracker.update({ hands: [], face: null, dt: 2.6 });
   let falseTrigger = false;
   for (let i = 0; i < 12; i++) {
@@ -196,39 +205,38 @@ test('gasMask completes 1.0s hold even when hands occlude FaceLandmarker (2.5s c
   assert.equal(falseTrigger, false, 'expired face cache must not trigger mask');
 });
 
-test('noseDodge maps calibrated neutralNoseY +/- 0.12 to [0, 1]', () => {
-  const tracker = new GestureTracker({ smoothingFrames: 1 });
+test('noseDodge maps calibrated neutralNoseY +/- noseRange to [0, 1]', () => {
+  const tracker = new GestureTracker({ smoothingFrames: 1, noseRange: 0.09 });
   const cal = { neutralNoseY: 0.5 };
 
   let frame = tracker.update({ hands: [], face: makeFace(0.5, 0.5), dt: 0.016, calibration: cal });
   assert.ok(Math.abs(frame.noseY - 0.5) < 1e-6);
 
-  frame = tracker.update({ hands: [], face: makeFace(0.5, 0.38), dt: 0.016, calibration: cal });
+  frame = tracker.update({ hands: [], face: makeFace(0.5, 0.41), dt: 0.016, calibration: cal });
   assert.ok(Math.abs(frame.noseY - 0.0) < 1e-6);
 
-  frame = tracker.update({ hands: [], face: makeFace(0.5, 0.62), dt: 0.016, calibration: cal });
+  frame = tracker.update({ hands: [], face: makeFace(0.5, 0.59), dt: 0.016, calibration: cal });
   assert.ok(Math.abs(frame.noseY - 1.0) < 1e-6);
 
   frame = tracker.update({ hands: [], face: makeFace(0.5, 0.1), dt: 0.016, calibration: cal });
   assert.equal(frame.noseY, 0);
 });
 
-test('dwellClick accumulates 1.0s, survives 0.10s blip, and requires release before refire', () => {
-  const tracker = new GestureTracker({ smoothingFrames: 1 });
+test('dwellClick accumulates smoothly, survives brief blip, and requires release before refire', () => {
+  const tracker = new GestureTracker({ smoothingFrames: 1, activeMargin: 0 });
   const buttons = [{ id: 'start', x: 0.4, y: 0.4, w: 0.2, h: 0.2 }];
-  // Place index tip (lm[8]) at (0.5, 0.5)
   const pointing = makeHand({ cx: 0.52, cy: 0.69, scale: 0.1, indexTipOffset: [-0.2, -1.9] });
 
-  let frame = tracker.update({ hands: [pointing], face: null, dt: 0.6, buttons });
+  let frame = tracker.update({ hands: [pointing], face: null, dt: 0.45, buttons });
   assert.equal(frame.dwell.hoveredId, 'start');
   assert.equal(frame.dwell.clickedId, null);
 
-  // Brief tracking blip (< 0.15s grace) must not reset dwell progress
-  frame = tracker.update({ hands: [], face: null, dt: 0.1, buttons });
-  assert.ok(frame.dwell.progress >= 0.59);
+  // Brief tracking blip (< 0.25s grace) must not reset dwell progress
+  frame = tracker.update({ hands: [], face: null, dt: 0.15, buttons });
+  assert.ok(frame.dwell.progress >= 0.55);
 
-  // Finish remaining 0.45s -> triggers click
-  frame = tracker.update({ hands: [pointing], face: null, dt: 0.45, buttons });
+  // Finish remaining hold -> triggers click
+  frame = tracker.update({ hands: [pointing], face: null, dt: 0.4, buttons });
   assert.equal(frame.dwell.clickedId, 'start');
 
   // Continuing to linger must NOT double-click
@@ -237,21 +245,18 @@ test('dwellClick accumulates 1.0s, survives 0.10s blip, and requires release bef
 });
 
 test('pinch survives MediaPipe 2-hand array order swaps and preserves secondaryOpenPalm on release frame', () => {
-  const tracker = new GestureTracker({ smoothingFrames: 1 });
+  const tracker = new GestureTracker({ smoothingFrames: 1, activeMargin: 0 });
   const openHand = makeHand({ cx: 0.25, cy: 0.5 });
-  const pinchHand = makePinchHand({ cx: 0.72, cy: 0.5, pinchDist: 0.22 });
+  const pinchHand = makePinchHand({ cx: 0.72, cy: 0.5, pinchDist: 0.25 });
 
-  // Frame 1: [open, pinch] -> starts pinch
   let frame = tracker.update({ hands: [openHand, pinchHand], face: null, dt: 0.05 });
   assert.equal(frame.pinch.active, true);
 
-  // Frame 2: MediaPipe swaps array order to [pinch, open] -> must NOT drop pinch!
   frame = tracker.update({ hands: [pinchHand, openHand], face: null, dt: 0.05 });
   assert.equal(frame.pinch.active, true);
   assert.equal(frame.pinch.justReleased, false);
 
-  // Frame 3: Pinching hand releases slightly (not yet a full open palm) near Hand A -> secondaryOpenPalm MUST remain populated!
-  const relaxedRelease = makePinchHand({ cx: 0.26, cy: 0.5, pinchDist: 0.65 });
+  const relaxedRelease = makePinchHand({ cx: 0.26, cy: 0.5, pinchDist: 0.78 });
   frame = tracker.update({ hands: [relaxedRelease, openHand], face: null, dt: 0.05 });
   assert.equal(frame.pinch.justReleased, true);
   assert.ok(frame.secondaryOpenPalm, 'secondaryOpenPalm must stay available on pinchJustReleased frame');
@@ -259,22 +264,19 @@ test('pinch survives MediaPipe 2-hand array order swaps and preserves secondaryO
 });
 
 test('gasMask tolerates a single 0.10s tracking-blip drop and exposes cachedFace coordinates', () => {
-  const tracker = new GestureTracker({ smoothingFrames: 1 });
+  const tracker = new GestureTracker({ smoothingFrames: 1, activeMargin: 0 });
   tracker.update({ hands: [], face: makeFace(0.62, 0.42), dt: 0.016 });
 
   const leftPalm = makeHand({ cx: 0.58, cy: 0.45 });
   const rightPalm = makeHand({ cx: 0.66, cy: 0.45 });
 
-  // Hold 0.6s
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     tracker.update({ hands: [leftPalm, rightPalm], face: null, dt: 0.1 });
   }
-  // 1-frame overlap blip (only 1 hand detected for 0.10s) -> must NOT reset progress to 0!
   let frame = tracker.update({ hands: [leftPalm], face: null, dt: 0.1 });
-  assert.ok(frame.gasMask.progress >= 0.59, 'single tracking blip should not wipe mask hold progress');
+  assert.ok(frame.gasMask.progress >= 0.55, 'single tracking blip should not wipe mask hold progress');
   assert.ok(frame.cachedFace && Math.abs(frame.cachedFace.x - 0.62) < 0.02);
 
-  // Finish remaining 0.45s -> triggers cleanly
   let triggered = false;
   for (let i = 0; i < 5; i++) {
     frame = tracker.update({ hands: [leftPalm, rightPalm], face: null, dt: 0.1 });

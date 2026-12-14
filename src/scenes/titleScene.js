@@ -20,12 +20,13 @@ export function createTitleScene({ audio, tracking, inputAdapter, gameState, ass
     if (state === 'loading') return [];
     if (state === 'camera_error') {
       return [
-        { id: 'title_retry_cam', x: 350, y: 500, w: 260, h: 68, label: 'Retry Camera', variant: 'primary' },
-        { id: 'title_mouse_mode', x: 650, y: 500, w: 300, h: 68, label: 'Use Mouse & Keyboard', fontSize: 20, variant: 'amber' },
+        { id: 'title_retry_cam', x: 310, y: 500, w: 300, h: 74, label: 'Retry Webcam', sublabel: 'Try camera again', fontSize: 22, variant: 'primary' },
+        { id: 'title_mouse_mode', x: 650, y: 500, w: 320, h: 74, label: 'Play with Mouse', sublabel: 'Mouse & Keyboard mode', fontSize: 22, variant: 'amber' },
       ];
     }
     return [
-      { id: 'title_start', x: 470, y: 470, w: 340, h: 78, label: 'Start Game', sublabel: 'Enable Webcam & Audio', fontSize: 28, variant: 'primary' },
+      { id: 'title_start', x: 290, y: 478, w: 330, h: 82, label: 'Play with Webcam', sublabel: 'Hand & Head Gestures', fontSize: 24, variant: 'primary' },
+      { id: 'title_mouse_mode', x: 660, y: 478, w: 330, h: 82, label: 'Play with Mouse', sublabel: 'Mouse & Keyboard Controls', fontSize: 24, variant: 'amber' },
     ];
   }
 
@@ -33,11 +34,6 @@ export function createTitleScene({ audio, tracking, inputAdapter, gameState, ass
     audio.unlock();
     audio.playSfx('dwellComplete');
     audio.setBgm('forestNight');
-
-    if (inputAdapter.getMode() === 'mouse') {
-      gameState.startNewGame();
-      return;
-    }
 
     state = 'loading';
     const res = await tracking.init({ videoEl });
@@ -60,6 +56,7 @@ export function createTitleScene({ audio, tracking, inputAdapter, gameState, ass
     } else if (clicked === 'title_mouse_mode') {
       audio.unlock();
       audio.playSfx('dwellComplete');
+      tracking.stop?.();
       inputAdapter.setMode('mouse');
       gameState.startNewGame();
     }
@@ -141,7 +138,7 @@ export function createTitleScene({ audio, tracking, inputAdapter, gameState, ass
 
     ctx.font = `400 15px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#7395b8';
-    ctx.fillText('Click Start with your mouse first to grant webcam access, then play completely hands-free.', 640, 650);
+    ctx.fillText('Choose Webcam Gestures or Mouse & Keyboard before starting — you can also switch anytime in Pause.', 640, 646);
     ctx.restore();
   }
 

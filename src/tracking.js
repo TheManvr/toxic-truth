@@ -24,7 +24,7 @@ export class TrackingEngine {
     this.lastHands = [];
     this.lastFace = null;
     this.lastDetectMs = 0;
-    this.minIntervalMs = 33; // ~30 Hz ML inference while Canvas renders at 60fps
+    this.minIntervalMs = 25; // ~40 Hz ML inference for smooth responsive hand movement
   }
 
   setFaceEnabled(enabled) {
@@ -81,9 +81,9 @@ export class TrackingEngine {
         },
         runningMode: 'VIDEO',
         numHands: 2,
-        minHandDetectionConfidence: 0.45,
-        minHandPresenceConfidence: 0.45,
-        minTrackingConfidence: 0.45,
+        minHandDetectionConfidence: 0.35,
+        minHandPresenceConfidence: 0.35,
+        minTrackingConfidence: 0.35,
       });
 
       this.faceLandmarker = await this.#createLandmarkerWithFallback(FaceLandmarker, vision, {
@@ -94,9 +94,9 @@ export class TrackingEngine {
         numFaces: 1,
         outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: false,
-        minFaceDetectionConfidence: 0.45,
-        minFacePresenceConfidence: 0.45,
-        minTrackingConfidence: 0.45,
+        minFaceDetectionConfidence: 0.35,
+        minFacePresenceConfidence: 0.35,
+        minTrackingConfidence: 0.35,
       });
 
       this.ready = true;

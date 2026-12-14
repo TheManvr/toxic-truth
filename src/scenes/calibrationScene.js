@@ -8,14 +8,14 @@ const HAND_CONNECTIONS = [
   [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
 ];
 
-export function createCalibrationScene({ audio, inputAdapter, gameState }) {
-  let checks = { palm: false, pinch: false, head: false };
+export function createCalibrationScene({ audio, tracking, inputAdapter, gameState }) {
+  let checks = { shoot: false, pinch: false, head: false };
   let minNoseY = Infinity;
   let maxNoseY = -Infinity;
   let noseSamples = [];
 
   function enter() {
-    checks = { palm: false, pinch: false, head: false };
+    checks = { shoot: false, pinch: false, head: false };
     minNoseY = Infinity;
     maxNoseY = -Infinity;
     noseSamples = [];
@@ -28,9 +28,9 @@ export function createCalibrationScene({ audio, inputAdapter, gameState }) {
   }
 
   function getButtons() {
-    const allDone = checks.palm && checks.pinch && checks.head;
+    const allDone = checks.shoot && checks.pinch && checks.head;
     const isMouse = inputAdapter.getMode() === 'mouse';
-    return [
+    const btns = [
       {
         id: 'cal_continue',
         x: 840,
@@ -38,17 +38,30 @@ export function createCalibrationScene({ audio, inputAdapter, gameState }) {
         w: 340,
         h: 74,
         label: isMouse || allDone ? 'Continue to Story' : 'Continue Anyway',
-        sublabel: isMouse ? 'Click to begin' : 'Point and hold 1 second',
+        sublabel: isMouse ? 'Click to begin' : 'Hover finger ~0.75s',
         fontSize: 22,
         variant: isMouse || allDone ? 'primary' : 'subtle',
       },
     ];
+    if (!isMouse) {
+      btns.push({
+        id: 'cal_switch_mouse',
+        x: 60,
+        y: 598,
+        w: 310,
+        h: 62,
+        label: 'Switch to Mouse & Keyboard',
+        fontSize: 18,
+        variant: 'amber',
+      });
+    }
+    return btns;
   }
 
   function update(dt, input) {
     if (input.mode === 'camera') {
-      if (input.openPalm && !checks.palm) {
-        checks.palm = true;
+      if (input.shootFired && !checks.shoot) {
+        checks.shoot = true;
         audio.playSfx('pickupGood');
       }
       if (input.pinch?.active && !checks.pinch) {
@@ -61,14 +74,18 @@ export function createCalibrationScene({ audio, inputAdapter, gameState }) {
         if (noseSamples.length > 60) noseSamples.shift();
         minNoseY = Math.min(minNoseY, ny);
         maxNoseY = Math.max(maxNoseY, ny);
-        if (maxNoseY - minNoseY >= 0.06 && !checks.head) {
+        if (maxNoseY - minNoseY >= 0.05 && !checks.head) {
           checks.head = true;
           audio.playSfx('pickupGood');
         }
       }
     }
 
-    if (input?.dwell?.clickedId === 'cal_continue') {
+    if (input?.dwell?.clickedId === 'cal_switch_mouse') {
+      audio.playSfx('dwellComplete');
+      tracking?.stop?.();
+      inputAdapter.setMode('mouse');
+    } else if (input?.dwell?.clickedId === 'cal_continue') {
       audio.playSfx('dwellComplete');
       if (noseSamples.length > 0) {
         const avg = noseSamples.reduce((a, b) => a + b, 0) / noseSamples.length;
@@ -155,7 +172,7 @@ export function createCalibrationScene({ audio, inputAdapter, gameState }) {
       ctx.stroke();
 
       // Right checklist cards
-      drawCheckCard(ctx, 820, 140, '1. Open Palm', 'Spread all 5 fingers toward the camera (Flashlight & Basket).', checks.palm);
+      drawCheckCard(ctx, 820, 140, '1. Open Hand -> Fist', 'Open your hand to aim/shine light, then clench into a fist to shoot!', checks.shoot);
       drawCheckCard(ctx, 820, 286, '2. Pinch Fingers', 'Touch thumb and index fingertip together (Photos & Dragging).', checks.pinch);
       drawCheckCard(ctx, 820, 432, '3. Nod Head Up & Down', 'Calibrates your center head height for dodging toxic fog.', checks.head);
     }

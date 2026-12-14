@@ -1,19 +1,19 @@
 export const DEFAULT_THRESHOLDS = Object.freeze({
   minHandScale: 0.02,
-  smoothingFrames: 4,
-  shootEnter: 0.55,
-  shootExit: 0.72,
-  aimFreezeSec: 0.12,
-  pinchEnter: 0.38,
-  pinchExit: 0.52,
+  smoothingFrames: 3,
+  activeMargin: 0.16,
+  fistCurlMax: 0.92,
+  aimFreezeSec: 0.18,
+  pinchEnter: 0.48,
+  pinchExit: 0.66,
   photoHoldSec: 0.5,
-  maskHoldSec: 1.0,
-  maskGraceSec: 0.18,
+  maskHoldSec: 0.8,
+  maskGraceSec: 0.25,
   faceCacheSec: 2.5,
-  maskZoneMultiplier: 2.2,
-  noseRange: 0.12,
-  dwellHoldSec: 1.0,
-  dwellGraceSec: 0.15,
+  maskZoneMultiplier: 2.8,
+  noseRange: 0.09,
+  dwellHoldSec: 0.75,
+  dwellGraceSec: 0.25,
 });
 
 export function dist2D(a, b) {
@@ -25,6 +25,12 @@ export function dist2D(a, b) {
 
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
+}
+
+export function remapActiveZone(value, margin = DEFAULT_THRESHOLDS.activeMargin) {
+  const m = clamp(Number.isFinite(margin) ? margin : 0, 0, 0.4);
+  if (m <= 0) return clamp(value, 0, 1);
+  return clamp((value - m) / (1 - 2 * m), 0, 1);
 }
 
 export function handScale(landmarks, minScale = DEFAULT_THRESHOLDS.minHandScale) {
@@ -39,26 +45,45 @@ function isFingerExtended(lm, tipIdx, pipIdx, mcpIdx, scale) {
   const dTip = dist2D(wrist, lm[tipIdx]);
   const dPip = dist2D(wrist, lm[pipIdx]);
   const dMcp = dist2D(wrist, lm[mcpIdx]);
-  return dTip > dPip + 0.12 * scale && dTip > dMcp + 0.25 * scale;
+  return dTip > dPip + 0.05 * scale && dTip > dMcp + 0.14 * scale;
 }
 
-function isFingerCurled(lm, tipIdx, pipIdx, scale) {
+function isFingerCurled(lm, tipIdx, pipIdx, scale, fistCurlMax = DEFAULT_THRESHOLDS.fistCurlMax) {
   const wrist = lm[0];
+  const palm = lm[9];
   const dTip = dist2D(wrist, lm[tipIdx]);
   const dPip = dist2D(wrist, lm[pipIdx]);
-  return dTip <= dPip + 0.18 * scale;
+  const dPalm = dist2D(palm, lm[tipIdx]) / scale;
+  return dTip <= dPip + 0.16 * scale || dPalm <= fistCurlMax;
 }
 
 export function isOpenPalm(landmarks, thresholds = DEFAULT_THRESHOLDS) {
   if (!landmarks || landmarks.length < 21) return false;
   const scale = handScale(landmarks, thresholds.minHandScale);
-  const indexExt = isFingerExtended(landmarks, 8, 6, 5, scale);
-  const middleExt = isFingerExtended(landmarks, 12, 10, 9, scale);
-  const ringExt = isFingerExtended(landmarks, 16, 14, 13, scale);
-  const pinkyExt = isFingerExtended(landmarks, 20, 18, 17, scale);
-  const thumbSpread = dist2D(landmarks[4], landmarks[8]) / scale > thresholds.pinchExit;
-  const thumbOut = dist2D(landmarks[4], landmarks[9]) / scale > 0.45;
-  return indexExt && middleExt && ringExt && pinkyExt && thumbSpread && thumbOut;
+  const extendedCount =
+    (isFingerExtended(landmarks, 8, 6, 5, scale) ? 1 : 0) +
+    (isFingerExtended(landmarks, 12, 10, 9, scale) ? 1 : 0) +
+    (isFingerExtended(landmarks, 16, 14, 13, scale) ? 1 : 0) +
+    (isFingerExtended(landmarks, 20, 18, 17, scale) ? 1 : 0);
+  // Forgiving: 3+ fingers open (works comfortably even if pinky or thumb tilts slightly)
+  return extendedCount >= 3;
+}
+
+export function isClosedFist(landmarks, thresholds = DEFAULT_THRESHOLDS) {
+  if (!landmarks || landmarks.length < 21) return false;
+  const scale = handScale(landmarks, thresholds.minHandScale);
+  const curlMax = thresholds.fistCurlMax ?? DEFAULT_THRESHOLDS.fistCurlMax;
+  const indexCurled = isFingerCurled(landmarks, 8, 6, scale, curlMax);
+  const middleCurled = isFingerCurled(landmarks, 12, 10, scale, curlMax);
+  const ringCurled = isFingerCurled(landmarks, 16, 14, scale, curlMax);
+  const pinkyCurled = isFingerCurled(landmarks, 20, 18, scale, curlMax);
+  const curledCount =
+    (indexCurled ? 1 : 0) +
+    (middleCurled ? 1 : 0) +
+    (ringCurled ? 1 : 0) +
+    (pinkyCurled ? 1 : 0);
+  // Index must be curled into palm so pinching (index extended to thumb) never falsely reads as a fist
+  return indexCurled && curledCount >= 3;
 }
 
 export function isFingerGunPose(landmarks, thresholds = DEFAULT_THRESHOLDS) {
@@ -113,6 +138,7 @@ export class GestureTracker {
   constructor(config = {}) {
     this.thresholds = { ...DEFAULT_THRESHOLDS, ...config };
     this.pointerSmoother = new PointSmoother(this.thresholds.smoothingFrames);
+    this.aimSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.palmSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.secondaryPalmSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.pinchSmoother = new PointSmoother(this.thresholds.smoothingFrames);
@@ -126,12 +152,13 @@ export class GestureTracker {
 
   reset() {
     this.pointerSmoother.reset();
+    this.aimSmoother.reset();
     this.palmSmoother.reset();
     this.secondaryPalmSmoother.reset();
     this.pinchSmoother.reset();
     this.noseSmoother.reset();
 
-    this.shootArmed = true;
+    this.shootArmed = false;
     this.lastStableAim = null;
     this.aimFreezeRemaining = 0;
 
@@ -181,26 +208,36 @@ export class GestureTracker {
       }
     }
 
-    // 2. Analyze each hand
+    // 2. Analyze each hand (remap screen points via activeMargin for effortless full-screen reach)
+    const margin = t.activeMargin;
     const handAnalyses = validHands.map((lm, index) => {
       const scale = handScale(lm, t.minHandScale);
       const pinchDist = dist2D(lm[4], lm[8]) / scale;
-      const thumbToIndexMcp = dist2D(lm[4], lm[5]) / scale;
       const open = isOpenPalm(lm, t);
-      const gun = isFingerGunPose(lm, t);
+      const fist = isClosedFist(lm, t);
+      const rawPalmCenter = { x: clamp(lm[9].x, 0, 1), y: clamp(lm[9].y, 0, 1) };
+      const rawPinchX = (lm[4].x + lm[8].x) * 0.5;
+      const rawPinchY = (lm[4].y + lm[8].y) * 0.5;
+
       return {
         index,
         lm,
         scale,
         pinchDist,
-        thumbToIndexMcp,
         open,
-        gun,
-        indexTip: { x: clamp(lm[8].x, 0, 1), y: clamp(lm[8].y, 0, 1) },
-        palmCenter: { x: clamp(lm[9].x, 0, 1), y: clamp(lm[9].y, 0, 1) },
+        fist,
+        rawPalmCenter,
+        indexTip: {
+          x: remapActiveZone(lm[8].x, margin),
+          y: remapActiveZone(lm[8].y, margin),
+        },
+        palmCenter: {
+          x: remapActiveZone(lm[9].x, margin),
+          y: remapActiveZone(lm[9].y, margin),
+        },
         pinchPoint: {
-          x: clamp((lm[4].x + lm[8].x) * 0.5, 0, 1),
-          y: clamp((lm[4].y + lm[8].y) * 0.5, 0, 1),
+          x: remapActiveZone(rawPinchX, margin),
+          y: remapActiveZone(rawPinchY, margin),
         },
       };
     });
@@ -284,8 +321,8 @@ export class GestureTracker {
       this.secondaryPalmSmoother.reset();
     }
 
-    // 5. Pointer, Aim & Shoot (finger-gun thumb drop with 120ms aim-freeze)
-    const primaryHand = handAnalyses.find((h) => h.gun) || handAnalyses[0] || null;
+    // 5. Pointer, Palm-Center Aim & Open-Hand -> Closed-Fist Shooting
+    const primaryHand = handAnalyses[0] || null;
     let pointer = null;
     let aim = null;
     let shootFired = false;
@@ -296,42 +333,38 @@ export class GestureTracker {
 
     if (primaryHand) {
       pointer = this.pointerSmoother.push(primaryHand.indexTip);
-      const isGun = primaryHand.gun;
-      const thumbDist = primaryHand.thumbToIndexMcp;
+      const smoothedPalmAim = this.aimSmoother.push(primaryHand.palmCenter);
 
-      if (isGun) {
-        if (this.shootArmed && thumbDist < t.shootEnter) {
-          shootFired = true;
-          this.shootArmed = false;
-          this.aimFreezeRemaining = t.aimFreezeSec;
-        } else if (!this.shootArmed && thumbDist > t.shootExit) {
-          this.shootArmed = true;
-        }
-      } else if (thumbDist > t.shootExit) {
+      if (primaryHand.open && !primaryHand.fist) {
         this.shootArmed = true;
+      } else if (this.shootArmed && primaryHand.fist) {
+        shootFired = true;
+        this.shootArmed = false;
+        this.aimFreezeRemaining = t.aimFreezeSec;
       }
 
       if (this.aimFreezeRemaining > 0 && this.lastStableAim) {
         aim = { ...this.lastStableAim };
       } else {
-        aim = { ...pointer };
-        this.lastStableAim = { ...pointer };
+        aim = { ...smoothedPalmAim };
+        this.lastStableAim = { ...smoothedPalmAim };
       }
     } else {
       this.pointerSmoother.reset();
+      this.aimSmoother.reset();
       this.lastStableAim = null;
-      this.shootArmed = true;
+      this.shootArmed = false;
     }
 
-    // 6. Gas Mask (both palms near cached lower-face zone for 1.0s, with blip grace)
+    // 6. Gas Mask (both raw palms near cached lower-face zone, with blip grace)
     let maskHolding = false;
     let maskTriggered = false;
     let palmsInMaskZone = false;
     if (this.cachedFace && handAnalyses.length >= 2) {
       const zoneRadius = this.cachedFace.radius * t.maskZoneMultiplier;
       const mouthCenter = { x: this.cachedFace.x, y: this.cachedFace.y + 0.03 };
-      const d0 = dist2D(handAnalyses[0].palmCenter, mouthCenter);
-      const d1 = dist2D(handAnalyses[1].palmCenter, mouthCenter);
+      const d0 = dist2D(handAnalyses[0].rawPalmCenter, mouthCenter);
+      const d1 = dist2D(handAnalyses[1].rawPalmCenter, mouthCenter);
       palmsInMaskZone = d0 <= zoneRadius && d1 <= zoneRadius;
     }
 
@@ -355,7 +388,7 @@ export class GestureTracker {
       this.maskArmed = true;
     }
 
-    // 7. Dwell-click (1.0s with 150ms tracking-blip grace + release-before-refire)
+    // 7. Dwell-click (0.75s with 250ms tracking-blip grace + release-before-refire)
     const dwell = this.#updateDwell(pointer, buttons, buttonSpace, safeDt);
 
     return {
@@ -365,7 +398,7 @@ export class GestureTracker {
       shootFired,
       openPalm,
       secondaryOpenPalm,
-      relaxedPalm: handAnalyses[0] ? { ...handAnalyses[0].palmCenter } : null,
+      relaxedPalm: primaryHand ? { ...primaryHand.palmCenter } : null,
       pinch: {
         active: this.pinchActive,
         justPressed: pinchJustPressed,
@@ -385,10 +418,10 @@ export class GestureTracker {
       cachedFace: this.cachedFace ? { ...this.cachedFace } : null,
       dwell,
       debug: {
-        thumbToIndexMcp: primaryHand ? primaryHand.thumbToIndexMcp : null,
-        pinchDist: chosenPinch ? chosenPinch.pinchDist : null,
-        isFingerGun: primaryHand ? primaryHand.gun : false,
         isOpenPalm: Boolean(openPalm),
+        isClosedFist: primaryHand ? primaryHand.fist : false,
+        shootArmed: this.shootArmed,
+        pinchDist: chosenPinch ? chosenPinch.pinchDist : null,
         faceCached: Boolean(this.cachedFace),
       },
     };

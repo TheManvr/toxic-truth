@@ -187,10 +187,10 @@ async function boot() {
       }
     }
 
-    // Use mouse on TITLE before webcam is initialized, or whenever Mouse Fallback is chosen
+    // Always allow direct mouse click on TITLE so the player can choose Webcam or Mouse & Keyboard before every run
     const useMouse =
       inputAdapter.getMode() === 'mouse' ||
-      (snap.screen === 'TITLE' && !tracking.getStatus().ready);
+      snap.screen === 'TITLE';
 
     const rawTracking = !useMouse ? tracking.detect(now) : { hands: [], face: null, videoReady: false };
     const input = useMouse

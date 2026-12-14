@@ -88,8 +88,8 @@
 
     <h2>Detected Gestures (10)</h2>
     <div class="badges" id="badges">
-      <div class="badge" data-g="aim">1. Aim</div>
-      <div class="badge" data-g="shoot">2. Shoot</div>
+      <div class="badge" data-g="aim">1. Aim (Palm)</div>
+      <div class="badge" data-g="shoot">2. Shoot (Open → Fist)</div>
       <div class="badge" data-g="flashlight">3. Flashlight</div>
       <div class="badge" data-g="photo">4. Photo Pinch (0.5s)</div>
       <div class="badge" data-g="drag">5. Sample Drag</div>
@@ -105,24 +105,24 @@
 
     <h2>Threshold Tuning</h2>
     <div class="slider">
-      <label><span>Shoot Enter</span><span id="vShootEnter">0.55</span></label>
-      <input id="sShootEnter" type="range" min="0.30" max="0.80" step="0.02" value="0.55" />
+      <label><span>Active Zone Margin</span><span id="vActiveMargin">0.16</span></label>
+      <input id="sActiveMargin" type="range" min="0.00" max="0.28" step="0.02" value="0.16" />
     </div>
     <div class="slider">
-      <label><span>Shoot Exit</span><span id="vShootExit">0.72</span></label>
-      <input id="sShootExit" type="range" min="0.50" max="1.10" step="0.02" value="0.72" />
+      <label><span>Fist Curl Max</span><span id="vFistCurl">0.92</span></label>
+      <input id="sFistCurl" type="range" min="0.60" max="1.25" step="0.02" value="0.92" />
     </div>
     <div class="slider">
-      <label><span>Pinch Enter</span><span id="vPinchEnter">0.38</span></label>
-      <input id="sPinchEnter" type="range" min="0.20" max="0.60" step="0.02" value="0.38" />
+      <label><span>Pinch Enter</span><span id="vPinchEnter">0.48</span></label>
+      <input id="sPinchEnter" type="range" min="0.25" max="0.70" step="0.02" value="0.48" />
     </div>
     <div class="slider">
-      <label><span>Pinch Exit</span><span id="vPinchExit">0.52</span></label>
-      <input id="sPinchExit" type="range" min="0.35" max="0.85" step="0.02" value="0.52" />
+      <label><span>Pinch Exit</span><span id="vPinchExit">0.66</span></label>
+      <input id="sPinchExit" type="range" min="0.40" max="0.95" step="0.02" value="0.66" />
     </div>
     <div class="slider">
-      <label><span>Nose Travel Range</span><span id="vNoseRange">0.12</span></label>
-      <input id="sNoseRange" type="range" min="0.05" max="0.25" step="0.01" value="0.12" />
+      <label><span>Nose Travel Range</span><span id="vNoseRange">0.09</span></label>
+      <input id="sNoseRange" type="range" min="0.05" max="0.20" step="0.01" value="0.09" />
     </div>
   </aside>
   <script type="module" src="./src/gestureTestMain.js"></script>

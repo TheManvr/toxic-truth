@@ -188,10 +188,10 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
         steps: [
           inputMode === 'mouse'
             ? 'Aim: Move your mouse crosshair over the mutant.'
-            : 'Aim: Point your index finger at the screen to move the crosshair.',
+            : 'Aim: Hold your open hand in front of the camera and move smoothly to aim.',
           inputMode === 'mouse'
             ? 'Shoot: Left-click to fire (12 bullets, mutant has 5 HP).'
-            : 'Shoot: Hold a finger-gun pose and fold your thumb down to fire 1 bullet.',
+            : 'Shoot: Clench your open hand into a fist to fire 1 bullet, then open your hand again for the next shot.',
         ],
         buttons: getButtons(),
         dwellState,

@@ -75,8 +75,8 @@ function bindSlider(sliderId, labelId, key) {
     adapter.setThresholds({ [key]: val });
   });
 }
-bindSlider('sShootEnter', 'vShootEnter', 'shootEnter');
-bindSlider('sShootExit', 'vShootExit', 'shootExit');
+bindSlider('sActiveMargin', 'vActiveMargin', 'activeMargin');
+bindSlider('sFistCurl', 'vFistCurl', 'fistCurlMax');
 bindSlider('sPinchEnter', 'vPinchEnter', 'pinchEnter');
 bindSlider('sPinchExit', 'vPinchExit', 'pinchExit');
 bindSlider('sNoseRange', 'vNoseRange', 'noseRange');
@@ -185,7 +185,7 @@ function loop(now) {
 
   metricsEl.textContent = [
     `mode: ${input.mode} | hands: ${input.handsCount}`,
-    `thumb->idxMCP: ${input.debug.thumbToIndexMcp?.toFixed(2) ?? '--'}`,
+    `openPalm: ${input.debug.isOpenPalm} | fist: ${input.debug.isClosedFist} | armed: ${input.debug.shootArmed}`,
     `pinchDist: ${input.debug.pinchDist?.toFixed(2) ?? '--'} (hold ${input.pinch.holdSec.toFixed(2)}s)`,
     `mask: ${maskWorn ? 'ON' : 'OFF'} (hold ${(input.gasMask.progress * 100).toFixed(0)}%, faceCached=${input.debug.faceCached})`,
     `noseY: ${input.noseY?.toFixed(2) ?? '--'} (neutral=${calibration.neutralNoseY.toFixed(2)})`,

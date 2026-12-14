@@ -155,7 +155,7 @@ test('Level 2 + real GestureTracker 2-hand drag collects sample when pinching ha
     return lm;
   }
 
-  const tracker = new GestureTracker({ smoothingFrames: 1 });
+  const tracker = new GestureTracker({ smoothingFrames: 1, activeMargin: 0 });
   const lvl = createLevel2State();
   lvl.startPlaying();
 
