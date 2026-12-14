@@ -122,6 +122,14 @@ export function createInputAdapter(config = {}) {
         y,
         handIndex: 0,
       },
+      cameraFrame: {
+        active: down,
+        x,
+        y,
+        width: 0.22,
+        height: 0.22,
+        holdSec,
+      },
       gasMask: {
         holding: maskKey,
         progress: clamp(maskHoldSec / DEFAULT_THRESHOLDS.maskHoldSec, 0, 1),

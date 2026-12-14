@@ -102,28 +102,14 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
       grad.addColorStop(1, '#071b14');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1280, 720);
-
-      // Parallax scrolling tree silhouettes
-      ctx.fillStyle = 'rgba(4, 14, 14, 0.72)';
-      for (let i = -1; i < 12; i++) {
-        const tx = i * 130 - (scrollX % 130);
-        ctx.fillRect(tx, 90 + (i % 3) * 35, 34, 630);
-      }
     }
 
-    // Ambient low neon mist
-    const mist = ctx.createLinearGradient(0, 500, 0, 720);
-    mist.addColorStop(0, 'rgba(57, 255, 106, 0)');
-    mist.addColorStop(1, 'rgba(57, 255, 106, 0.25)');
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, 500, 1280, 220);
-
-    // Draw toxic smoke clouds
-    for (const c of snap.clouds) {
-      drawToxicCloud(ctx, c, time);
+    // Draw scrolling vertical Toxic Fog Walls (upper & lower columns with safe gap)
+    for (const w of snap.walls) {
+      drawToxicWall(ctx, w, time);
     }
 
-    // Draw Art character
+    // Draw Art (pale-tan skin, short hair, glasses + gas mask)
     if (snap.phase !== 'tutorial') {
       const blink = snap.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0;
       if (!blink) {
@@ -135,7 +121,7 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
     if (snap.maskOn && snap.phase === 'playing') {
       const visor = ctx.createRadialGradient(640, 360, 330, 640, 360, 760);
       visor.addColorStop(0, 'rgba(0,0,0,0)');
-      visor.addColorStop(1, 'rgba(3, 14, 10, 0.62)');
+      visor.addColorStop(1, 'rgba(3, 14, 10, 0.58)');
       ctx.fillStyle = visor;
       ctx.fillRect(0, 0, 1280, 720);
     }
@@ -169,12 +155,11 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
       ctx.fillText(
         inputMode === 'mouse'
           ? 'Hold the M key for 1 second to secure your gas mask!'
-          : 'Cover your nose & mouth with BOTH hands for 1 second (see bottom-right guide)!',
+          : 'Cover your nose & mouth with BOTH hands for ~0.8s (see bottom-right guide)!',
         640,
         396
       );
 
-      // Mask hold progress bar
       drawRoundRect(ctx, 390, 424, 500, 22, 10);
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.fill();
@@ -187,7 +172,6 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
 
     ctx.restore();
 
-    // HUD + Camera PiP with Level 3 diegetic face alignment ring
     drawHud(
       ctx,
       {
@@ -215,15 +199,15 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
 
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
-        title: 'LEVEL 3 — TOXIC FOG',
-        subtitle: 'Put on your gas mask quickly, then weave past 20 toxic clouds or survive 60 seconds.',
+        title: 'LEVEL 3 — TOXIC FOG WALLS',
+        subtitle: 'Put on your gas mask quickly, then steer through 20 toxic fog walls or survive 60 seconds.',
         steps: [
           inputMode === 'mouse'
             ? 'Gas Mask: Hold M for 1 second before the 5-second warning expires.'
-            : 'Gas Mask: Cover your nose & mouth with BOTH hands for 1 second (locks ON once secured).',
+            : 'Gas Mask: Cover your nose & mouth with BOTH hands for ~0.8s (locks ON once secured).',
           inputMode === 'mouse'
-            ? 'Dodge Clouds: Move Mouse Up/Down (or W/S / Arrow keys) to avoid neon smoke clouds.'
-            : 'Dodge Clouds: Move your head gently up and down to steer clear of neon smoke clouds.',
+            ? 'Pass Through Gaps: Move Mouse Up/Down (or W/S / Arrow keys) through the openings in each toxic wall.'
+            : 'Pass Through Gaps: Move your head gently up and down to pass through each toxic fog wall opening.',
         ],
         buttons: getButtons(),
         dwellState,
@@ -238,70 +222,115 @@ function drawResearcher(ctx, x, y, maskOn) {
   ctx.save();
   ctx.translate(x, y);
 
-  // Subtle glow halo
+  // Subtle highlight halo for high visibility against dark toxic valley
   const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 48);
-  halo.addColorStop(0, 'rgba(125, 211, 252, 0.35)');
+  halo.addColorStop(0, 'rgba(125, 211, 252, 0.32)');
   halo.addColorStop(1, 'rgba(125, 211, 252, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(0, 0, 48, 0, Math.PI * 2);
   ctx.fill();
 
-  // Jacket torso
-  ctx.fillStyle = '#1f4e78';
+  // Field researcher jacket
+  ctx.fillStyle = '#24455d';
   drawRoundRect(ctx, -20, 8, 40, 28, 10);
   ctx.fill();
+  ctx.strokeStyle = '#608fb0';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  // Head
-  ctx.fillStyle = '#e8c4a0';
+  // Head — pale-tan skin tone (ผิวแทนซีด)
+  ctx.fillStyle = '#cbb094';
   ctx.beginPath();
   ctx.arc(0, -10, 20, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hair
-  ctx.fillStyle = '#182230';
+  // Short dark hair (ผมสั้น)
+  ctx.fillStyle = '#151c26';
   ctx.beginPath();
-  ctx.arc(0, -14, 20, Math.PI, 0);
+  ctx.arc(0, -15, 20.5, Math.PI * 1.05, -0.05);
+  ctx.lineTo(18, -14);
+  ctx.lineTo(12, -20);
+  ctx.lineTo(0, -18);
+  ctx.lineTo(-14, -20);
+  ctx.lineTo(-19, -13);
+  ctx.closePath();
   ctx.fill();
 
+  // Eyeglasses (ใส่แว่น)
+  ctx.strokeStyle = '#111827';
+  ctx.fillStyle = 'rgba(205, 238, 255, 0.35)';
+  ctx.lineWidth = 2.2;
+  ctx.fillRect(-13, -15, 11, 8);
+  ctx.strokeRect(-13, -15, 11, 8);
+  ctx.fillRect(2, -15, 11, 8);
+  ctx.strokeRect(2, -15, 11, 8);
+  ctx.beginPath();
+  ctx.moveTo(-2, -11);
+  ctx.lineTo(2, -11);
+  ctx.stroke();
+
   if (maskOn) {
-    // Gas mask goggles + respirator canister
-    ctx.fillStyle = '#1b2836';
-    drawRoundRect(ctx, -16, -16, 32, 24, 8);
+    // Lower-face tactical respirator mask worn below/around glasses
+    ctx.fillStyle = '#192633';
+    drawRoundRect(ctx, -14, -4, 28, 16, 6);
     ctx.fill();
-    ctx.fillStyle = '#39ff6a';
-    ctx.beginPath();
-    ctx.arc(-6, -8, 5, 0, Math.PI * 2);
-    ctx.arc(8, -8, 5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.strokeStyle = '#39ff6a';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Side filter canister
     ctx.fillStyle = '#ffc845';
     ctx.beginPath();
-    ctx.arc(16, 4, 8, 0, Math.PI * 2);
+    ctx.arc(14, 5, 7, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 }
 
-function drawToxicCloud(ctx, c, time) {
+function drawToxicWall(ctx, w, time) {
+  const left = w.x - w.width * 0.5;
+  const topHeight = Math.max(0, w.gapTop - 76);
+  const bottomHeight = Math.max(0, 720 - w.gapBottom);
+
   ctx.save();
-  ctx.translate(c.x, c.y);
+  // Draw upper & lower solid toxic fog wall segments
+  const segments = [
+    { y: 76, h: topHeight, edgeY: w.gapTop, isTop: true },
+    { y: w.gapBottom, h: bottomHeight, edgeY: w.gapBottom, isTop: false },
+  ];
 
-  const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, c.radius * 1.25);
-  grad.addColorStop(0, 'rgba(57, 255, 106, 0.85)');
-  grad.addColorStop(0.6, 'rgba(28, 175, 72, 0.55)');
-  grad.addColorStop(1, 'rgba(12, 85, 36, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, c.radius * 1.25, 0, Math.PI * 2);
-  ctx.fill();
+  for (const seg of segments) {
+    if (seg.h <= 0) continue;
 
-  // Swirling puffs
-  ctx.fillStyle = 'rgba(72, 255, 120, 0.45)';
-  for (let i = 0; i < 4; i++) {
-    const ang = time * 1.5 + i * (Math.PI / 2);
-    ctx.beginPath();
-    ctx.arc(Math.cos(ang) * 18, Math.sin(ang) * 14, c.radius * 0.46, 0, Math.PI * 2);
-    ctx.fill();
+    // Dense toxic wall core
+    const wallGrad = ctx.createLinearGradient(left, 0, left + w.width, 0);
+    wallGrad.addColorStop(0, 'rgba(18, 92, 46, 0.78)');
+    wallGrad.addColorStop(0.5, 'rgba(46, 224, 96, 0.92)');
+    wallGrad.addColorStop(1, 'rgba(16, 86, 42, 0.78)');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(left, seg.y, w.width, seg.h);
+
+    // Subtle vertical swirling fog bands inside wall
+    ctx.fillStyle = 'rgba(120, 255, 152, 0.28)';
+    for (let py = seg.y + 18; py < seg.y + seg.h - 14; py += 44) {
+      const wobble = Math.sin(time * 3.5 + py * 0.05 + w.id) * 8;
+      ctx.beginPath();
+      ctx.ellipse(w.x + wobble, py, w.width * 0.52, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glowing neon rim framing the safe gap edge
+    ctx.fillStyle = '#5bff88';
+    ctx.shadowColor = '#39ff6a';
+    ctx.shadowBlur = 16;
+    ctx.fillRect(left - 4, seg.isTop ? seg.edgeY - 10 : seg.edgeY, w.width + 8, 10);
+    ctx.shadowBlur = 0;
+
+    // Outer hazard borders
+    ctx.strokeStyle = 'rgba(168, 255, 192, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left, seg.y, w.width, seg.h);
   }
   ctx.restore();
 }

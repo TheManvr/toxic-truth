@@ -72,6 +72,7 @@ async function boot() {
     'assets/backgrounds/level4_canopy.png',
     'assets/backgrounds/level5_clearing.png',
     'assets/backgrounds/ending_station.png',
+    'assets/sprites/mutant_boss.png',
   ]);
 
   const tracking = new TrackingEngine({ vendorBase: './vendor/mediapipe' });

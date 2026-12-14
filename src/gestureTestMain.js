@@ -175,7 +175,7 @@ function loop(now) {
   setBadge('aim', Boolean(input.aim));
   setBadge('shoot', shotFlash > 0);
   setBadge('flashlight', Boolean(input.openPalm));
-  setBadge('photo', input.pinch.active && input.pinch.holdSec >= 0.5);
+  setBadge('photo', Boolean(input.cameraFrame?.active));
   setBadge('drag', input.pinch.active);
   setBadge('mask', maskWorn || input.gasMask.holding);
   setBadge('nose', input.noseY !== null);

@@ -132,16 +132,27 @@
   },
   {
     "id": "ending_justice",
-    "title": "Ending — Toxic Truth Exposed",
+    "title": "Ending — Undeniable Evidence",
     "image": "assets/cutscenes/ending_justice.png",
     "lines": [
       {
         "speaker": "Narrator",
-        "text": "At the police station, forensic labs confirm every photo and biological sample matches Veridex Lab's illegal chemical formula."
+        "text": "At the police station, Art lays every photograph and sealed specimen bottle across the detective's desk. Forensic labs match the mutation and toxins directly to Veridex Lab's secret chemical formula."
+      }
+    ]
+  },
+  {
+    "id": "ending_arrest",
+    "title": "Ending — The Entire Company Arrested",
+    "image": "assets/cutscenes/ending_arrest.png",
+    "lines": [
+      {
+        "speaker": "Narrator",
+        "text": "Within hours, dozens of police units surround Veridex Lab headquarters. Director Vikrom, Dech, and the entire corrupt company leadership and staff are led out in handcuffs."
       },
       {
         "speaker": "Narrator",
-        "text": "Director Vikrom and Dech are arrested, the company faces prosecution, and restoration teams move in to heal the forest. Time for your final vocabulary review!"
+        "text": "Veridex Lab is shut down for good, restoration crews move in to heal the forest, and the toxic truth is finally out. Time for your final vocabulary review!"
       }
     ]
   }

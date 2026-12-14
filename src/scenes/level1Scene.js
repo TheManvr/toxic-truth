@@ -128,7 +128,8 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
 
     // Mutant creature behind/above bushes
     if (snap.mutant.state !== 'hidden' && snap.mutant.state !== 'dead') {
-      drawMutant(ctx, snap.mutant, time);
+      const bossImg = assets.getImage('assets/sprites/mutant_boss.png');
+      drawMutant(ctx, snap.mutant, time, bossImg);
     }
 
     // Foreground dark bushes (3 ambush lanes)
@@ -202,7 +203,7 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
   return { enter, update, draw, getButtons, needsFace };
 }
 
-function drawMutant(ctx, m, time) {
+function drawMutant(ctx, m, time, bossImg = null) {
   const scale = m.radius / 80;
   ctx.save();
   ctx.translate(m.x, m.y);
@@ -212,19 +213,33 @@ function drawMutant(ctx, m, time) {
   const isTelegraph = m.state === 'telegraph';
   const isLunging = m.state === 'lunging';
   if (isTelegraph) {
-    ctx.translate(Math.sin(time * 45) * 4, 0);
+    ctx.translate(Math.sin(time * 48) * 6, Math.cos(time * 36) * 2);
   }
 
-  // Toxic aura
-  const aura = ctx.createRadialGradient(0, 0, 20, 0, 0, 105);
-  aura.addColorStop(0, isHit ? 'rgba(255, 255, 255, 0.6)' : isLunging ? 'rgba(255, 71, 87, 0.45)' : 'rgba(57, 255, 106, 0.25)');
+  // Sinister horror aura
+  const aura = ctx.createRadialGradient(0, 0, 20, 0, 0, 145);
+  aura.addColorStop(0, isHit ? 'rgba(255, 255, 255, 0.75)' : isLunging ? 'rgba(255, 45, 65, 0.55)' : 'rgba(57, 255, 106, 0.32)');
   aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, 0, 105, 0, Math.PI * 2);
+  ctx.arc(0, 0, 145, 0, Math.PI * 2);
   ctx.fill();
 
-  // Jagged hunchback beast body
+  if (bossImg) {
+    const drawW = 290;
+    const drawH = 225;
+    if (isHit) {
+      ctx.filter = 'brightness(2.4) contrast(1.2)';
+    } else if (isLunging) {
+      ctx.filter = 'contrast(1.18) saturate(1.35)';
+    }
+    ctx.drawImage(bossImg, -drawW / 2, -drawH / 2 - 12, drawW, drawH);
+    ctx.filter = 'none';
+    ctx.restore();
+    return;
+  }
+
+  // Fallback procedural silhouette if sprite is still loading
   ctx.fillStyle = isHit ? '#d9ffe6' : '#131f24';
   ctx.strokeStyle = isLunging ? '#ff4757' : '#39ff6a';
   ctx.lineWidth = 3;
@@ -242,7 +257,6 @@ function drawMutant(ctx, m, time) {
   ctx.fill();
   ctx.stroke();
 
-  // Glowing mutated eyes
   const eyeColor = isTelegraph || isLunging ? '#ff4757' : '#39ff6a';
   ctx.fillStyle = eyeColor;
   ctx.shadowColor = eyeColor;
@@ -252,27 +266,6 @@ function drawMutant(ctx, m, time) {
   ctx.ellipse(22, -16, 11, 6, -0.25, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-
-  // Snarling fangs
-  ctx.fillStyle = '#e8f4ff';
-  ctx.beginPath();
-  ctx.moveTo(-26, 16); ctx.lineTo(-18, 34); ctx.lineTo(-10, 16);
-  ctx.moveTo(10, 16); ctx.lineTo(18, 34); ctx.lineTo(26, 16);
-  ctx.fill();
-
-  // Claws raised when lunging
-  if (isLunging || isTelegraph) {
-    ctx.strokeStyle = '#ffc845';
-    ctx.lineWidth = 5;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(side * 58, 12);
-      ctx.lineTo(side * 94, -22);
-      ctx.moveTo(side * 54, 24);
-      ctx.lineTo(side * 98, 2);
-      ctx.stroke();
-    }
-  }
   ctx.restore();
 }
 

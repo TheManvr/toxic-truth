@@ -9,7 +9,6 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   let winDelay = -1;
   let time = 0;
 
-  // Offscreen canvas for smooth darkness + radial flashlight cutout
   const maskCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   if (maskCanvas) {
     maskCanvas.width = 1280;
@@ -32,9 +31,15 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
 
   function getButtons() {
     if (!logic) return [];
-    if (logic.getSnapshot().phase === 'tutorial') {
+    const snap = logic.getSnapshot();
+    if (snap.phase === 'tutorial') {
       return [
-        { id: 'l2_ready', x: 490, y: 532, w: 300, h: 70, label: 'Start Search', fontSize: 24, variant: 'primary' },
+        { id: 'l2_ready', x: 470, y: 532, w: 340, h: 70, label: 'Start Photo Hunt', fontSize: 23, variant: 'primary' },
+      ];
+    }
+    if (snap.phase === 'sample_tutorial') {
+      return [
+        { id: 'l2_start_samples', x: 460, y: 532, w: 360, h: 70, label: 'Start Sample Collection', fontSize: 22, variant: 'primary' },
       ];
     }
     return [];
@@ -50,6 +55,13 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
       if (input?.dwell?.clickedId === 'l2_ready') {
         audio.playSfx('dwellComplete');
         logic.startPlaying();
+      }
+      return;
+    }
+    if (snap.phase === 'sample_tutorial') {
+      if (input?.dwell?.clickedId === 'l2_start_samples') {
+        audio.playSfx('dwellComplete');
+        logic.startSamplePhase();
       }
       return;
     }
@@ -74,7 +86,6 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
     }
 
     if (logic.getSnapshot().phase === 'won' && winDelay < 0) {
-      // Allow the final 3s centered vocab card to display cleanly before advancing
       winDelay = 3.1;
     }
   }
@@ -82,6 +93,7 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   function draw(ctx, dwellState, { videoEl, rawTracking, input, inputMode } = {}) {
     if (!logic) return;
     const snap = logic.getSnapshot();
+    const activeItems = snap.items.filter((i) => i.kind === snap.stage);
 
     ctx.save();
     // 1. Forest floor background
@@ -95,116 +107,93 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
       grad.addColorStop(1, '#09161b');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 1280, 720);
-
-      // Subtle toxic stream strip along top-right & fallen mutant silhouette center
-      ctx.fillStyle = 'rgba(28, 201, 80, 0.14)';
-      ctx.beginPath();
-      ctx.ellipse(910, 235, 290, 62, -0.06, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(15, 25, 32, 0.9)';
-      ctx.beginPath();
-      ctx.ellipse(710, 470, 220, 125, 0.08, 0, Math.PI * 2);
-      ctx.fill();
     }
 
-    // 2. Draw all 10 evidence items on the ground
-    for (const item of snap.items) {
+    // 2. Draw ONLY the active mini-game's items (5 photos in stage 1, OR 5 samples in stage 2)
+    for (const item of activeItems) {
       if (snap.draggedSampleId === item.id) continue;
       drawEvidenceItem(ctx, item, time, snap.photoTargetId === item.id ? snap.photoHoldProgress : 0);
     }
 
-    // 3. Darkness fog-of-war mask with radial flashlight cone + faint discovered halos
+    // 3. Darkness fog-of-war mask with radial flashlight cone + discovered halos
     if (maskCtx && snap.phase === 'playing') {
       maskCtx.globalCompositeOperation = 'source-over';
       maskCtx.clearRect(0, 0, 1280, 720);
-      maskCtx.fillStyle = 'rgba(2, 6, 12, 0.94)';
+      maskCtx.fillStyle = 'rgba(2, 6, 12, 0.92)';
       maskCtx.fillRect(0, 0, 1280, 720);
 
       maskCtx.globalCompositeOperation = 'destination-out';
-      // Main flashlight cone
       const cone = maskCtx.createRadialGradient(
         snap.lightPos.x,
         snap.lightPos.y,
-        40,
+        45,
         snap.lightPos.x,
         snap.lightPos.y,
-        245
+        255
       );
       cone.addColorStop(0, 'rgba(0,0,0,1)');
-      cone.addColorStop(0.7, 'rgba(0,0,0,0.85)');
+      cone.addColorStop(0.7, 'rgba(0,0,0,0.88)');
       cone.addColorStop(1, 'rgba(0,0,0,0)');
       maskCtx.fillStyle = cone;
       maskCtx.beginPath();
-      maskCtx.arc(snap.lightPos.x, snap.lightPos.y, 245, 0, Math.PI * 2);
+      maskCtx.arc(snap.lightPos.x, snap.lightPos.y, 255, 0, Math.PI * 2);
       maskCtx.fill();
 
-      // Soft discovered glow windows so found evidence never vanishes back into pitch darkness
-      for (const item of snap.items) {
+      for (const item of activeItems) {
         if (!item.discovered) continue;
-        const halo = maskCtx.createRadialGradient(item.x, item.y, 12, item.x, item.y, 82);
-        halo.addColorStop(0, 'rgba(0,0,0,0.75)');
+        const halo = maskCtx.createRadialGradient(item.x, item.y, 12, item.x, item.y, 88);
+        halo.addColorStop(0, 'rgba(0,0,0,0.78)');
         halo.addColorStop(1, 'rgba(0,0,0,0)');
         maskCtx.fillStyle = halo;
         maskCtx.beginPath();
-        maskCtx.arc(item.x, item.y, 82, 0, Math.PI * 2);
+        maskCtx.arc(item.x, item.y, 88, 0, Math.PI * 2);
         maskCtx.fill();
       }
 
-      // Keep sample bottle always visible
-      const bGlow = maskCtx.createRadialGradient(
-        snap.bottlePos.x,
-        snap.bottlePos.y,
-        20,
-        snap.bottlePos.x,
-        snap.bottlePos.y,
-        120
-      );
-      bGlow.addColorStop(0, 'rgba(0,0,0,0.92)');
-      bGlow.addColorStop(1, 'rgba(0,0,0,0)');
-      maskCtx.fillStyle = bGlow;
-      maskCtx.beginPath();
-      maskCtx.arc(snap.bottlePos.x, snap.bottlePos.y, 120, 0, Math.PI * 2);
-      maskCtx.fill();
+      if (snap.stage === 'sample') {
+        const bGlow = maskCtx.createRadialGradient(
+          snap.bottlePos.x,
+          snap.bottlePos.y,
+          20,
+          snap.bottlePos.x,
+          snap.bottlePos.y,
+          130
+        );
+        bGlow.addColorStop(0, 'rgba(0,0,0,0.92)');
+        bGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        maskCtx.fillStyle = bGlow;
+        maskCtx.beginPath();
+        maskCtx.arc(snap.bottlePos.x, snap.bottlePos.y, 130, 0, Math.PI * 2);
+        maskCtx.fill();
+      }
 
       ctx.drawImage(maskCanvas, 0, 0);
-
-      // Subtle warm tint on flashlight rim
-      const rim = ctx.createRadialGradient(
-        snap.lightPos.x,
-        snap.lightPos.y,
-        10,
-        snap.lightPos.x,
-        snap.lightPos.y,
-        220
-      );
-      rim.addColorStop(0, 'rgba(255, 232, 165, 0.14)');
-      rim.addColorStop(1, 'rgba(255, 232, 165, 0)');
-      ctx.fillStyle = rim;
-      ctx.beginPath();
-      ctx.arc(snap.lightPos.x, snap.lightPos.y, 220, 0, Math.PI * 2);
-      ctx.fill();
     }
 
-    // 4. Draw Specimen Bottle (movable in 2-hand mode or docked bottom-left in 1-hand/mouse)
+    // 4. Stage-specific interactive overlay: Camera Viewfinder (Stage 1) vs Specimen Bottle (Stage 2)
     if (snap.phase === 'playing') {
-      drawSpecimenBottle(ctx, snap.bottlePos, Boolean(snap.draggedSampleId), snap.samplesCount, time);
+      if (snap.stage === 'photo') {
+        drawCameraViewfinder(ctx, input?.cameraFrame, snap.photoTargetId, snap.photoHoldProgress, inputMode);
+      } else {
+        drawSpecimenBottle(ctx, snap.bottlePos, Boolean(snap.draggedSampleId), snap.samplesCount, time);
+      }
     }
 
-    // 5. Draw currently dragged sample above darkness
-    if (snap.draggedSampleId && snap.dragPos) {
-      const item = snap.items.find((i) => i.id === snap.draggedSampleId);
+    // 5. Picked-up biological sample floating above darkness
+    if (snap.stage === 'sample' && snap.draggedSampleId && snap.dragPos) {
+      const item = activeItems.find((i) => i.id === snap.draggedSampleId);
       if (item) {
-        drawEvidenceItem(ctx, { ...item, x: snap.dragPos.x, y: snap.dragPos.y }, time, 0, true);
-        // Guide line to bottle
-        ctx.strokeStyle = 'rgba(57, 255, 106, 0.5)';
-        ctx.lineWidth = 2;
+        // Lifted drop-shadow + guide line to specimen bottle
+        ctx.strokeStyle = 'rgba(57, 255, 106, 0.55)';
+        ctx.lineWidth = 2.5;
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
         ctx.moveTo(snap.dragPos.x, snap.dragPos.y);
         ctx.lineTo(snap.bottlePos.x, snap.bottlePos.y);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        drawEvidenceItem(ctx, { ...item, x: snap.dragPos.x, y: snap.dragPos.y - 10 }, time, 0, true);
       }
     }
 
@@ -219,7 +208,7 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
     drawHud(
       ctx,
       {
-        title: 'Level 2 — Evidence Hunt',
+        title: snap.stage === 'photo' ? 'Level 2A — Photo Evidence' : 'Level 2B — Sample Pickup',
         photos: snap.photosCount,
         samples: snap.samplesCount,
       },
@@ -229,18 +218,30 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
 
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
-        title: 'LEVEL 2 — EVIDENCE HUNT',
-        subtitle: 'Search the pitch-dark forest to collect 5 Photos and 5 Biological Samples.',
+        title: 'LEVEL 2 (PART 1/2) — PHOTO EVIDENCE',
+        subtitle: 'First, sweep the dark forest and photograph all 5 crime-scene clues.',
         steps: [
           inputMode === 'mouse'
-            ? 'Flashlight: Move your mouse to sweep the dark clearing and reveal glowing evidence.'
-            : 'Flashlight: Open your palm (5 fingers spread) to shine light and reveal evidence.',
+            ? 'Search: Move your mouse to shine the flashlight and uncover glowing evidence.'
+            : 'Search: Open one hand to shine the flashlight and uncover the 5 glowing clues.',
           inputMode === 'mouse'
-            ? 'Photo (Yellow): Hold Left-click 0.5s over a camera hotspot to snap a photo.'
-            : 'Photo (Yellow): Pinch thumb & index finger for 0.5s over a camera hotspot.',
+            ? 'Take Photo: Hold Left-click for 0.5s with the camera viewfinder over each clue.'
+            : 'Camera Gesture: Raise BOTH hands in a photo-frame shape around a clue and hold 0.5s to snap!',
+        ],
+        buttons: getButtons(),
+        dwellState,
+      });
+    } else if (snap.phase === 'sample_tutorial') {
+      drawTutorialModal(ctx, {
+        title: 'LEVEL 2 (PART 2/2) — SAMPLE PICKUP',
+        subtitle: 'Great! All 5 photos captured. Now collect 5 biological samples from the mutant.',
+        steps: [
           inputMode === 'mouse'
-            ? 'Sample (Green): Click & drag glowing samples into the Specimen Bottle (bottom-left).'
-            : 'Sample (Green): Pinch a sample and drag it to your other hand\'s bottle (or the docked corner bottle).',
+            ? 'Pick Up: Click and hold on a glowing green sample to pick it up off the ground.'
+            : 'Pick Up: Pinch your thumb & index finger together over a glowing sample to pick it up!',
+          inputMode === 'mouse'
+            ? 'Seal Sample: Drag it into the Specimen Bottle in the bottom-left corner and release.'
+            : 'Seal Sample: Carry it to your other open hand\'s Specimen Bottle (or the corner bottle) and release.',
         ],
         buttons: getButtons(),
         dwellState,
@@ -251,6 +252,68 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   return { enter, update, draw, getButtons, needsFace };
 }
 
+function drawCameraViewfinder(ctx, camFrame, lockedId, progress, inputMode) {
+  if (!camFrame?.active && inputMode !== 'mouse') {
+    // Helpful subtle hint at bottom center when framing hands aren't raised yet
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = `600 16px ${FONT_DISPLAY}`;
+    ctx.fillStyle = 'rgba(255, 200, 69, 0.85)';
+    ctx.fillText('Make a 2-hand camera frame around a glowing clue to snap a photo', 540, 684);
+    ctx.restore();
+    return;
+  }
+
+  if (!camFrame?.active) return;
+  const cx = camFrame.x * 1280;
+  const cy = camFrame.y * 720;
+  const fw = Math.max(190, Math.min(340, (camFrame.width || 0.22) * 1280));
+  const fh = Math.max(145, Math.min(240, (camFrame.height || 0.22) * 720));
+  const x = cx - fw / 2;
+  const y = cy - fh / 2;
+  const corner = 26;
+  const color = lockedId ? '#39ff6a' : '#ffc845';
+
+  ctx.save();
+  ctx.fillStyle = lockedId ? 'rgba(57, 255, 106, 0.08)' : 'rgba(255, 200, 69, 0.05)';
+  ctx.fillRect(x, y, fw, fh);
+
+  // Camera viewfinder L-brackets
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  // Top-left
+  ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
+  // Top-right
+  ctx.moveTo(x + fw - corner, y); ctx.lineTo(x + fw, y); ctx.lineTo(x + fw, y + corner);
+  // Bottom-left
+  ctx.moveTo(x, y + fh - corner); ctx.lineTo(x, y + fh); ctx.lineTo(x + corner, y + fh);
+  // Bottom-right
+  ctx.moveTo(x + fw - corner, y + fh); ctx.lineTo(x + fw, y + fh); ctx.lineTo(x + fw, y + fh - corner);
+  ctx.stroke();
+
+  // Center focus cross + 0.5s shutter ring
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy);
+  ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12);
+  ctx.stroke();
+
+  if (progress > 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = color;
+  ctx.fillText(lockedId ? '● LOCKED — HOLD!' : '○ CAMERA FRAME', x + 10, y - 10);
+  ctx.restore();
+}
+
 function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
   const pulse = 1 + Math.sin(time * 4 + item.x * 0.02) * 0.08;
   const isPhoto = item.kind === 'photo';
@@ -258,26 +321,29 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
 
   ctx.save();
   ctx.translate(item.x, item.y);
+  if (isDragging) {
+    ctx.scale(1.22, 1.22);
+    ctx.shadowColor = '#39ff6a';
+    ctx.shadowBlur = 22;
+  }
 
-  // Subtle glow ring
   const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 56 * pulse);
-  glow.addColorStop(0, item.collected ? 'rgba(74, 222, 128, 0.25)' : isPhoto ? 'rgba(255, 200, 69, 0.35)' : 'rgba(57, 255, 106, 0.35)');
+  glow.addColorStop(0, item.collected ? 'rgba(74, 222, 128, 0.25)' : isPhoto ? 'rgba(255, 200, 69, 0.38)' : 'rgba(57, 255, 106, 0.38)');
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
   ctx.arc(0, 0, 56 * pulse, 0, Math.PI * 2);
   ctx.fill();
 
-  // Circle badge
-  ctx.fillStyle = isDragging ? 'rgba(25, 58, 42, 0.95)' : 'rgba(12, 26, 40, 0.9)';
+  ctx.fillStyle = isDragging ? 'rgba(25, 58, 42, 0.96)' : 'rgba(12, 26, 40, 0.9)';
   ctx.strokeStyle = accent;
   ctx.lineWidth = isDragging ? 3.5 : 2.5;
   ctx.beginPath();
   ctx.arc(0, 0, 32, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.shadowBlur = 0;
 
-  // Simple iconic glyph inside
   ctx.fillStyle = accent;
   ctx.strokeStyle = accent;
   ctx.lineWidth = 2.5;
@@ -288,14 +354,12 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
     ctx.lineTo(14, -10);
     ctx.stroke();
   } else if (isPhoto) {
-    // Camera icon
     drawRoundRect(ctx, -15, -9, 30, 20, 4);
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(0, 1, 6, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    // Specimen droplet/claw icon
     ctx.beginPath();
     ctx.moveTo(0, -14);
     ctx.quadraticCurveTo(13, 2, 0, 14);
@@ -303,21 +367,19 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false) {
     ctx.fill();
   }
 
-  // Photo 0.5s progress ring
   if (photoProgress > 0) {
     ctx.beginPath();
-    ctx.arc(0, 0, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * photoProgress);
+    ctx.arc(0, 0, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * photoProgress);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     ctx.stroke();
   }
 
-  // Label beneath discovered items
   if (item.discovered || isDragging) {
     ctx.font = `700 13px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = item.collected ? '#86efac' : '#f1f7ff';
-    ctx.fillText(item.label, 0, 50);
+    ctx.fillText(isDragging ? `PICKED UP: ${item.label}` : item.label, 0, 50);
   }
   ctx.restore();
 }
@@ -328,18 +390,16 @@ function drawSpecimenBottle(ctx, bottlePos, highlight, count, time) {
   ctx.translate(bottlePos.x, bottlePos.y);
   ctx.scale(pulse, pulse);
 
-  // Snap target ring when dragging a sample
   if (highlight) {
     ctx.strokeStyle = '#39ff6a';
     ctx.lineWidth = 3;
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.arc(0, 0, 68, 0, Math.PI * 2);
+    ctx.arc(0, 0, 72, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // Glass bottle silhouette
   drawRoundRect(ctx, -28, -26, 56, 68, 12);
   ctx.fillStyle = 'rgba(15, 42, 64, 0.88)';
   ctx.fill();
@@ -347,12 +407,10 @@ function drawSpecimenBottle(ctx, bottlePos, highlight, count, time) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Cork / cap
   drawRoundRect(ctx, -16, -42, 32, 16, 4);
   ctx.fillStyle = '#ffc845';
   ctx.fill();
 
-  // Fill level by samples collected
   const fillH = Math.min(1, count / 5) * 52;
   if (fillH > 0) {
     ctx.fillStyle = 'rgba(57, 255, 106, 0.55)';

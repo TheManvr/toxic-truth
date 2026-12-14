@@ -16,6 +16,7 @@ const SEQUENCE = [
   { screen: 'LEVEL_5', level: 5 },
   { screen: 'CUTSCENE', cutsceneId: 'ending_dawn' },
   { screen: 'CUTSCENE', cutsceneId: 'ending_justice' },
+  { screen: 'CUTSCENE', cutsceneId: 'ending_arrest' },
   { screen: 'ENDING_QUIZ' },
   { screen: 'SUMMARY' },
 ];

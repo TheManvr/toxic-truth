@@ -1,29 +1,31 @@
-const SPOTLIGHT_RADIUS = 195;
-const ITEM_HIT_RADIUS = 62;
+const SPOTLIGHT_RADIUS = 205;
+const PHOTO_HIT_RADIUS = 115;
+const SAMPLE_HIT_RADIUS = 70;
 const PHOTO_HOLD_SEC = 0.5;
-const BOTTLE_SNAP_RADIUS = 115;
+const BOTTLE_SNAP_RADIUS = 125;
 const DOCKED_BOTTLE = Object.freeze({ x: 135, y: 585 });
 
 const INITIAL_ITEMS = [
-  // 5 Photo targets
-  { id: 'toxic_waste_barrel', kind: 'photo', label: 'Toxic Barrel', x: 230, y: 230 },
-  { id: 'company_logo', kind: 'photo', label: 'Company Logo', x: 460, y: 210 },
-  { id: 'dead_fish', kind: 'photo', label: 'Dead Fish', x: 760, y: 220 },
-  { id: 'polluted_water', kind: 'photo', label: 'Polluted Water', x: 1040, y: 240 },
-  { id: 'footprint', kind: 'photo', label: 'Footprint', x: 310, y: 440 },
-  // 5 Sample pickups
-  { id: 'claw', kind: 'sample', label: 'Mutant Claw', x: 540, y: 390 },
-  { id: 'fang', kind: 'sample', label: 'Broken Fang', x: 760, y: 390 },
-  { id: 'scale', kind: 'sample', label: 'Mutant Scale', x: 960, y: 420 },
-  { id: 'venom', kind: 'sample', label: 'Toxic Venom', x: 560, y: 565 },
-  { id: 'blood_sample', kind: 'sample', label: 'Blood Sample', x: 820, y: 565 },
+  // Phase 1: 5 Photo targets (well-spaced across the dark forest clearing)
+  { id: 'toxic_waste_barrel', kind: 'photo', label: 'Toxic Barrel', x: 240, y: 240 },
+  { id: 'company_logo', kind: 'photo', label: 'Company Logo', x: 540, y: 210 },
+  { id: 'dead_fish', kind: 'photo', label: 'Dead Fish', x: 960, y: 230 },
+  { id: 'polluted_water', kind: 'photo', label: 'Polluted Water', x: 860, y: 460 },
+  { id: 'footprint', kind: 'photo', label: 'Footprint', x: 340, y: 470 },
+  // Phase 2: 5 Biological Samples (around the fallen mutant — separate mini-game!)
+  { id: 'claw', kind: 'sample', label: 'Mutant Claw', x: 330, y: 270 },
+  { id: 'fang', kind: 'sample', label: 'Broken Fang', x: 640, y: 230 },
+  { id: 'scale', kind: 'sample', label: 'Mutant Scale', x: 950, y: 280 },
+  { id: 'venom', kind: 'sample', label: 'Toxic Venom', x: 470, y: 480 },
+  { id: 'blood_sample', kind: 'sample', label: 'Blood Sample', x: 820, y: 495 },
 ];
 
 export function createLevel2State() {
-  let phase = 'tutorial'; // 'tutorial' | 'playing' | 'won'
+  let phase = 'tutorial'; // 'tutorial' | 'playing' | 'sample_tutorial' | 'won'
+  let stage = 'photo'; // 'photo' | 'sample'
   const items = INITIAL_ITEMS.map((item) => ({
     ...item,
-    radius: ITEM_HIT_RADIUS,
+    radius: item.kind === 'photo' ? PHOTO_HIT_RADIUS : SAMPLE_HIT_RADIUS,
     discovered: false,
     collected: false,
   }));
@@ -40,15 +42,27 @@ export function createLevel2State() {
   function startPlaying() {
     if (phase === 'tutorial') {
       phase = 'playing';
+      stage = 'photo';
     }
   }
 
-  function findHitItem(px, py, allowedKind = null) {
+  function startSamplePhase() {
+    if (phase === 'sample_tutorial') {
+      phase = 'playing';
+      stage = 'sample';
+      photoTargetId = null;
+      photoHoldSec = 0;
+      draggedSampleId = null;
+      dragPos = null;
+    }
+  }
+
+  function findHitItem(px, py, allowedKind, requireDiscovered = true) {
     let best = null;
     let bestDist = Infinity;
     for (const item of items) {
-      if (item.collected || !item.discovered) continue;
-      if (allowedKind && item.kind !== allowedKind) continue;
+      if (item.collected || item.kind !== allowedKind) continue;
+      if (requireDiscovered && !item.discovered) continue;
       const d = Math.hypot(px - item.x, py - item.y);
       if (d <= item.radius && d < bestDist) {
         best = item;
@@ -58,18 +72,85 @@ export function createLevel2State() {
     return best;
   }
 
+  function discoverAround(cx, cy, radius, kind) {
+    for (const item of items) {
+      if (item.kind !== kind || item.discovered) continue;
+      if (Math.hypot(cx - item.x, cy - item.y) <= radius) {
+        item.discovered = true;
+      }
+    }
+  }
+
   function update(dt, input = {}) {
     const events = [];
     if (phase !== 'playing') return events;
     const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
 
+    // ------------------------------------------------------------------
+    // STAGE 1: PHOTO EVIDENCE MINI-GAME (2-hand camera-frame gesture)
+    // ------------------------------------------------------------------
+    if (stage === 'photo') {
+      draggedSampleId = null;
+      dragPos = null;
+      const camFrame = input.cameraFrame || {};
+      const palm = input.openPalm || input.relaxedPalm;
+
+      if (camFrame.active && camFrame.x !== null && camFrame.x !== undefined) {
+        const fx = camFrame.x * 1280;
+        const fy = camFrame.y * 720;
+        lightPos.x = fx;
+        lightPos.y = fy;
+        lightPos.locked = false;
+        discoverAround(fx, fy, SPOTLIGHT_RADIUS, 'photo');
+
+        const hitPhoto = findHitItem(fx, fy, 'photo', false);
+        if (hitPhoto) {
+          hitPhoto.discovered = true;
+          if (photoTargetId === hitPhoto.id) {
+            photoHoldSec += safeDt;
+          } else {
+            photoTargetId = hitPhoto.id;
+            photoHoldSec = safeDt;
+          }
+          if (photoHoldSec >= PHOTO_HOLD_SEC) {
+            hitPhoto.collected = true;
+            photosCount += 1;
+            photoTargetId = null;
+            photoHoldSec = 0;
+            events.push({ type: 'SFX', id: 'shutter' });
+            events.push({ type: 'FLASH' });
+            events.push({ type: 'VOCAB', id: hitPhoto.id });
+            if (photosCount >= 5) {
+              stage = 'sample';
+              phase = 'sample_tutorial';
+              events.push({ type: 'SFX', id: 'levelClear' });
+            }
+          }
+        } else {
+          photoTargetId = null;
+          photoHoldSec = 0;
+        }
+      } else {
+        photoTargetId = null;
+        photoHoldSec = 0;
+        lightPos.locked = false;
+        if (palm) {
+          lightPos.x = palm.x * 1280;
+          lightPos.y = palm.y * 720;
+          discoverAround(lightPos.x, lightPos.y, SPOTLIGHT_RADIUS, 'photo');
+        }
+      }
+      return events;
+    }
+
+    // ------------------------------------------------------------------
+    // STAGE 2: BIOLOGICAL SAMPLE MINI-GAME (pinch to pick up into bottle)
+    // ------------------------------------------------------------------
     const pinch = input.pinch || {};
     const hasTwoHands = (input.handsCount || 0) >= 2;
     const pinchPx = pinch.x !== null && pinch.x !== undefined ? pinch.x * 1280 : null;
     const pinchPy = pinch.y !== null && pinch.y !== undefined ? pinch.y * 720 : null;
 
-    // 1. Update bottle position before drag release checks ONLY when active hand is present
-    //    (preserve last movable bottle position across the release frame so drop distance is accurate)
     if (hasTwoHands && input.secondaryOpenPalm && draggedSampleId) {
       bottlePos.x = input.secondaryOpenPalm.x * 1280;
       bottlePos.y = input.secondaryOpenPalm.y * 720;
@@ -80,26 +161,16 @@ export function createLevel2State() {
       bottlePos.docked = true;
     }
 
-    // 2. Determine whether flashlight should lock (during sample drag OR 1-hand pinch)
     const shouldLockLight = Boolean(draggedSampleId) || (Boolean(pinch.active) && !hasTwoHands);
     lightPos.locked = shouldLockLight;
 
-    if (!shouldLockLight && input.openPalm) {
-      lightPos.x = input.openPalm.x * 1280;
-      lightPos.y = input.openPalm.y * 720;
+    const palm = input.openPalm || input.relaxedPalm;
+    if (!shouldLockLight && palm) {
+      lightPos.x = palm.x * 1280;
+      lightPos.y = palm.y * 720;
     }
+    discoverAround(lightPos.x, lightPos.y, SPOTLIGHT_RADIUS, 'sample');
 
-    // 3. Discover any items illuminated by the flashlight cone
-    for (const item of items) {
-      if (!item.discovered) {
-        const d = Math.hypot(lightPos.x - item.x, lightPos.y - item.y);
-        if (d <= SPOTLIGHT_RADIUS) {
-          item.discovered = true;
-        }
-      }
-    }
-
-    // 4. Handle Sample Dragging vs Photo Pinching (strictly separated by item.kind)
     if (draggedSampleId) {
       if (pinch.active && pinchPx !== null && pinchPy !== null) {
         dragPos = { x: pinchPx, y: pinchPy };
@@ -123,9 +194,8 @@ export function createLevel2State() {
         bottlePos.docked = true;
       }
     } else if (pinch.active && pinchPx !== null && pinchPy !== null) {
-      // Check sample pickup first on press (instant grab)
-      const hitSample = findHitItem(pinchPx, pinchPy, 'sample');
-      if (hitSample && !photoTargetId) {
+      const hitSample = findHitItem(pinchPx, pinchPy, 'sample', true);
+      if (hitSample) {
         draggedSampleId = hitSample.id;
         dragPos = { x: pinchPx, y: pinchPy };
         lightPos.locked = true;
@@ -134,37 +204,10 @@ export function createLevel2State() {
           bottlePos.y = input.secondaryOpenPalm.y * 720;
           bottlePos.docked = false;
         }
-      } else {
-        // Check photo target (0.5s hold)
-        const hitPhoto = findHitItem(pinchPx, pinchPy, 'photo');
-        if (hitPhoto) {
-          if (photoTargetId === hitPhoto.id) {
-            photoHoldSec += safeDt;
-          } else {
-            photoTargetId = hitPhoto.id;
-            photoHoldSec = safeDt;
-          }
-          if (photoHoldSec >= PHOTO_HOLD_SEC) {
-            hitPhoto.collected = true;
-            photosCount += 1;
-            photoTargetId = null;
-            photoHoldSec = 0;
-            events.push({ type: 'SFX', id: 'shutter' });
-            events.push({ type: 'FLASH' });
-            events.push({ type: 'VOCAB', id: hitPhoto.id });
-          }
-        } else {
-          photoTargetId = null;
-          photoHoldSec = 0;
-        }
       }
-    } else {
-      photoTargetId = null;
-      photoHoldSec = 0;
     }
 
-    // 5. Check victory (5 photos + 5 samples)
-    if (photosCount >= 5 && samplesCount >= 5 && phase === 'playing') {
+    if (samplesCount >= 5 && phase === 'playing') {
       phase = 'won';
       events.push({ type: 'SFX', id: 'levelClear' });
     }
@@ -175,6 +218,7 @@ export function createLevel2State() {
   function getSnapshot() {
     return {
       phase,
+      stage,
       lightPos: { ...lightPos },
       bottlePos: { ...bottlePos },
       items: items.map((i) => ({ ...i })),
@@ -189,6 +233,7 @@ export function createLevel2State() {
 
   return {
     startPlaying,
+    startSamplePhase,
     update,
     getSnapshot,
   };

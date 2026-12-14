@@ -1,9 +1,13 @@
 const MIN_Y = 140;
 const MAX_Y = 610;
 const PLAYER_X = 240;
-const PLAYER_RADIUS = 30;
+const PLAYER_RADIUS = 26;
 const SURVIVE_GOAL_SEC = 60;
 const DODGE_GOAL = 20;
+const WALL_WIDTH = 94;
+const GAP_HEIGHT = 212;
+const GAP_MIN_CENTER = 228;
+const GAP_MAX_CENTER = 528;
 
 export function createLevel3State(rng = Math.random) {
   let phase = 'tutorial'; // 'tutorial' | 'mask_warning' | 'playing' | 'won' | 'lost'
@@ -16,11 +20,11 @@ export function createLevel3State(rng = Math.random) {
   let invulnTimer = 0;
   let elapsedSec = 0;
   let dodgedCount = 0;
-  let spawnTimer = 0.7;
-  let nextCloudId = 1;
+  let spawnTimer = 0.75;
+  let nextWallId = 1;
   let dangerZoneTriggered = false;
   let failReason = '';
-  let clouds = [];
+  let walls = [];
 
   function startPlaying() {
     if (phase !== 'tutorial') return;
@@ -57,7 +61,7 @@ export function createLevel3State(rng = Math.random) {
       return events;
     }
 
-    // Playing phase: gas mask stays locked ON (cannot be accidentally toggled off)
+    // Playing phase: gas mask stays locked ON
     elapsedSec += safeDt;
     if (invulnTimer > 0) {
       invulnTimer = Math.max(0, invulnTimer - safeDt);
@@ -75,46 +79,55 @@ export function createLevel3State(rng = Math.random) {
       playerY += (targetY - playerY) * blend;
     }
 
-    // Spawn clouds
+    // Spawn vertical toxic fog walls with passable gaps
     spawnTimer -= safeDt;
     if (spawnTimer <= 0) {
-      const speedScale = 1 + Math.min(0.45, elapsedSec / 90);
-      clouds.push({
-        id: nextCloudId++,
-        x: 1350,
-        y: MIN_Y + rng() * (MAX_Y - MIN_Y),
-        radius: 52,
-        vx: -380 * speedScale,
+      const speedScale = 1 + Math.min(0.42, elapsedSec / 95);
+      const gapCenter = GAP_MIN_CENTER + rng() * (GAP_MAX_CENTER - GAP_MIN_CENTER);
+      const gapTop = gapCenter - GAP_HEIGHT * 0.5;
+      const gapBottom = gapCenter + GAP_HEIGHT * 0.5;
+      walls.push({
+        id: nextWallId++,
+        x: 1360,
+        width: WALL_WIDTH,
+        gapTop,
+        gapBottom,
+        gapHeight: GAP_HEIGHT,
+        vx: -345 * speedScale,
         counted: false,
         hit: false,
       });
-      spawnTimer = Math.max(1.15, 1.75 - elapsedSec * 0.008);
+      spawnTimer = Math.max(1.55, 2.25 - elapsedSec * 0.008);
     }
 
-    // Advance clouds & test collisions
-    for (const c of clouds) {
-      c.x += c.vx * safeDt;
-      if (!c.hit && invulnTimer <= 0) {
-        const d = Math.hypot(c.x - PLAYER_X, c.y - playerY);
-        if (d < PLAYER_RADIUS + c.radius * 0.78) {
-          c.hit = true;
-          oxygen = Math.max(0, oxygen - 25);
-          invulnTimer = 1.0;
-          events.push({ type: 'SFX', id: 'hitBad' });
-          events.push({ type: 'PLAYER_HIT' });
-          if (oxygen <= 0) {
-            phase = 'lost';
-            failReason = 'Oxygen depleted inside the toxic fog.';
-            return events;
-          }
+    // Advance walls & test upper/lower column collisions
+    for (const w of walls) {
+      w.x += w.vx * safeDt;
+      const withinWallX =
+        PLAYER_X + PLAYER_RADIUS > w.x - w.width * 0.44 &&
+        PLAYER_X - PLAYER_RADIUS < w.x + w.width * 0.44;
+      const hitsTopOrBottom =
+        playerY - PLAYER_RADIUS < w.gapTop || playerY + PLAYER_RADIUS > w.gapBottom;
+
+      if (!w.hit && invulnTimer <= 0 && withinWallX && hitsTopOrBottom) {
+        w.hit = true;
+        oxygen = Math.max(0, oxygen - 25);
+        invulnTimer = 1.0;
+        events.push({ type: 'SFX', id: 'hitBad' });
+        events.push({ type: 'PLAYER_HIT' });
+        if (oxygen <= 0) {
+          phase = 'lost';
+          failReason = 'Oxygen depleted inside the toxic fog walls.';
+          return events;
         }
       }
-      if (!c.counted && !c.hit && c.x < PLAYER_X - 55) {
-        c.counted = true;
+
+      if (!w.counted && !w.hit && w.x + w.width * 0.5 < PLAYER_X - PLAYER_RADIUS) {
+        w.counted = true;
         dodgedCount += 1;
       }
     }
-    clouds = clouds.filter((c) => c.x > -120);
+    walls = walls.filter((w) => w.x + w.width > -80);
 
     if (dodgedCount >= DODGE_GOAL || elapsedSec >= SURVIVE_GOAL_SEC) {
       phase = 'won';
@@ -138,7 +151,7 @@ export function createLevel3State(rng = Math.random) {
       elapsedSec,
       timeLeftSec: Math.max(0, SURVIVE_GOAL_SEC - elapsedSec),
       dodgedCount,
-      clouds: clouds.map((c) => ({ ...c })),
+      walls: walls.map((w) => ({ ...w })),
       failReason,
     };
   }

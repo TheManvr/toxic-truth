@@ -14,6 +14,7 @@ const EXPECTED_CUTSCENE_IDS = [
   'level5_night',
   'ending_dawn',
   'ending_justice',
+  'ending_arrest',
 ];
 
 const EXPECTED_VOCAB = [
@@ -74,9 +75,9 @@ test('data/vocab.json contains all 35 canonical entries and valid categories', a
   assert.equal(samples.length, 5);
 });
 
-test('data/story.json contains all 10 English transition cutscenes', async () => {
+test('data/story.json contains all 11 English transition cutscenes including company arrest', async () => {
   const story = JSON.parse(await fs.readFile('data/story.json', 'utf8'));
-  assert.equal(story.length, 10);
+  assert.equal(story.length, 11);
   assert.deepEqual(story.map((s) => s.id), EXPECTED_CUTSCENE_IDS);
   for (const scene of story) {
     assert.ok(scene.image.startsWith('assets/cutscenes/'));

@@ -71,6 +71,8 @@ test('linear game progression walks Title -> Calibration -> 10 Cutscenes & 5 Lev
   gs.advanceCutscene();
   assert.equal(gs.getSnapshot().cutsceneId, 'ending_justice');
   gs.advanceCutscene();
+  assert.equal(gs.getSnapshot().cutsceneId, 'ending_arrest');
+  gs.advanceCutscene();
   assert.equal(gs.getSnapshot().screen, 'ENDING_QUIZ');
 
   gs.finishQuiz(4);

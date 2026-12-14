@@ -86,6 +86,16 @@ export function isClosedFist(landmarks, thresholds = DEFAULT_THRESHOLDS) {
   return indexCurled && curledCount >= 3;
 }
 
+export function isPhotoFrameHand(landmarks, thresholds = DEFAULT_THRESHOLDS) {
+  if (!landmarks || landmarks.length < 21) return false;
+  const scale = handScale(landmarks, thresholds.minHandScale);
+  const indexExt = isFingerExtended(landmarks, 8, 6, 5, scale);
+  const thumbOut =
+    dist2D(landmarks[4], landmarks[5]) / scale > 0.35 ||
+    dist2D(landmarks[4], landmarks[8]) / scale > 0.55;
+  return indexExt && thumbOut;
+}
+
 export function isFingerGunPose(landmarks, thresholds = DEFAULT_THRESHOLDS) {
   if (!landmarks || landmarks.length < 21) return false;
   const scale = handScale(landmarks, thresholds.minHandScale);
@@ -142,6 +152,7 @@ export class GestureTracker {
     this.palmSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.secondaryPalmSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.pinchSmoother = new PointSmoother(this.thresholds.smoothingFrames);
+    this.frameSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.noseSmoother = new PointSmoother(this.thresholds.smoothingFrames);
     this.reset();
   }
@@ -156,6 +167,7 @@ export class GestureTracker {
     this.palmSmoother.reset();
     this.secondaryPalmSmoother.reset();
     this.pinchSmoother.reset();
+    this.frameSmoother.reset();
     this.noseSmoother.reset();
 
     this.shootArmed = false;
@@ -165,6 +177,7 @@ export class GestureTracker {
     this.pinchActive = false;
     this.pinchHoldSec = 0;
     this.pinchHandIndex = -1;
+    this.cameraFrameHoldSec = 0;
 
     this.cachedFace = null;
     this.faceCacheAge = Infinity;
@@ -215,6 +228,7 @@ export class GestureTracker {
       const pinchDist = dist2D(lm[4], lm[8]) / scale;
       const open = isOpenPalm(lm, t);
       const fist = isClosedFist(lm, t);
+      const photoFrameHand = isPhotoFrameHand(lm, t);
       const rawPalmCenter = { x: clamp(lm[9].x, 0, 1), y: clamp(lm[9].y, 0, 1) };
       const rawPinchX = (lm[4].x + lm[8].x) * 0.5;
       const rawPinchY = (lm[4].y + lm[8].y) * 0.5;
@@ -226,6 +240,7 @@ export class GestureTracker {
         pinchDist,
         open,
         fist,
+        photoFrameHand,
         rawPalmCenter,
         indexTip: {
           x: remapActiveZone(lm[8].x, margin),
@@ -356,7 +371,36 @@ export class GestureTracker {
       this.shootArmed = false;
     }
 
-    // 6. Gas Mask (both raw palms near cached lower-face zone, with blip grace)
+    // 6. Camera-Frame Gesture (two hands framing a photo viewfinder around a target)
+    let cameraFrame = { active: false, x: null, y: null, width: 0, height: 0, holdSec: 0 };
+    if (handAnalyses.length >= 2) {
+      const h0 = handAnalyses[0];
+      const h1 = handAnalyses[1];
+      const sep = dist2D(h0.palmCenter, h1.palmCenter);
+      if (h0.photoFrameHand && h1.photoFrameHand && sep >= 0.08 && sep <= 0.88) {
+        this.cameraFrameHoldSec += safeDt;
+        const center = this.frameSmoother.push({
+          x: (h0.palmCenter.x + h1.palmCenter.x) * 0.5,
+          y: (h0.palmCenter.y + h1.palmCenter.y) * 0.5,
+        });
+        cameraFrame = {
+          active: true,
+          x: center.x,
+          y: center.y,
+          width: Math.max(0.18, Math.abs(h1.palmCenter.x - h0.palmCenter.x)),
+          height: Math.max(0.18, Math.abs(h1.palmCenter.y - h0.palmCenter.y) + 0.14),
+          holdSec: this.cameraFrameHoldSec,
+        };
+      } else {
+        this.cameraFrameHoldSec = 0;
+        this.frameSmoother.reset();
+      }
+    } else {
+      this.cameraFrameHoldSec = 0;
+      this.frameSmoother.reset();
+    }
+
+    // 7. Gas Mask (both raw palms near cached lower-face zone, with blip grace)
     let maskHolding = false;
     let maskTriggered = false;
     let palmsInMaskZone = false;
@@ -408,6 +452,7 @@ export class GestureTracker {
         y: pinchPos ? pinchPos.y : chosenPinch ? chosenPinch.pinchPoint.y : null,
         handIndex: this.pinchHandIndex,
       },
+      cameraFrame,
       gasMask: {
         holding: maskHolding,
         progress: clamp(this.maskHoldSec / t.maskHoldSec, 0, 1),
