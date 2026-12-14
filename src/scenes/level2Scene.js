@@ -207,12 +207,31 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
     ctx.restore();
 
     // HUD + Camera PiP
+    const isPhotoStage = snap.stage === 'photo';
     drawHud(
       ctx,
       {
-        title: snap.stage === 'photo' ? 'Level 2A — Photo Evidence' : 'Level 2B — Sample Pickup',
+        levelTag: isPhotoStage ? 'LV 2A' : 'LV 2B',
+        shortTitle: isPhotoStage ? 'Photo Hunt' : 'Sample Pickup',
         photos: snap.photosCount,
         samples: snap.samplesCount,
+        activeStage: snap.stage,
+        hint:
+          snap.phase === 'playing'
+            ? isPhotoStage
+              ? {
+                  control: inputMode === 'mouse' ? 'HOLD LEFT CLICK 0.5s' : '2-HAND CAMERA FRAME',
+                  goal: `Photograph glowing evidence (${snap.photosCount}/5)`,
+                  accent: '#ffc845',
+                }
+              : {
+                  control: inputMode === 'mouse' ? 'DRAG → BOTTLE' : 'PINCH & DROP IN BOTTLE',
+                  goal: snap.draggedSampleId
+                    ? 'Carry sample into the Specimen Bottle and release!'
+                    : `Pinch a glowing sample to pick it up (${snap.samplesCount}/5)`,
+                  accent: '#39ff6a',
+                }
+            : null,
       },
       dwellState,
       { videoEl, rawTracking, inputMode }
@@ -221,14 +240,22 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
         title: 'LEVEL 2 (PART 1/2) — PHOTO EVIDENCE',
-        subtitle: 'First, sweep the dark forest and photograph all 5 crime-scene clues.',
+        subtitle: 'Sweep the dark forest floor and photograph all 5 crime-scene clues.',
         steps: [
-          inputMode === 'mouse'
-            ? 'Search: Move your mouse to shine the flashlight and uncover glowing evidence.'
-            : 'Search: Open one hand to shine the flashlight and uncover the 5 glowing clues.',
-          inputMode === 'mouse'
-            ? 'Take Photo: Hold Left-click for 0.5s with the camera viewfinder over each clue.'
-            : 'Camera Gesture: Raise BOTH hands in a photo-frame shape around a clue and hold 0.5s to snap!',
+          {
+            badge: 'SEARCH',
+            text:
+              inputMode === 'mouse'
+                ? 'Move your mouse to shine the flashlight and reveal glowing clues.'
+                : 'Hold one open hand up to shine the flashlight and reveal 5 clues.',
+          },
+          {
+            badge: 'SNAP PHOTO',
+            text:
+              inputMode === 'mouse'
+                ? 'Hold Left-click for 0.5s over each clue to snap a photo.'
+                : 'Raise BOTH hands in a camera-frame shape around a clue for 0.5s!',
+          },
         ],
         buttons: getButtons(),
         dwellState,
@@ -236,14 +263,22 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
     } else if (snap.phase === 'sample_tutorial') {
       drawTutorialModal(ctx, {
         title: 'LEVEL 2 (PART 2/2) — SAMPLE PICKUP',
-        subtitle: 'Great! All 5 photos captured. Now collect 5 biological samples from the mutant.',
+        subtitle: 'All 5 photos captured! Now collect 5 biological samples from the mutant.',
         steps: [
-          inputMode === 'mouse'
-            ? 'Pick Up: Click and hold on a glowing green sample to pick it up off the ground.'
-            : 'Pick Up: Pinch your thumb & index finger together over a glowing sample to pick it up!',
-          inputMode === 'mouse'
-            ? 'Seal Sample: Drag it into the Specimen Bottle in the bottom-left corner and release.'
-            : 'Seal Sample: Carry it to your other open hand\'s Specimen Bottle (or the corner bottle) and release.',
+          {
+            badge: 'PICK UP',
+            text:
+              inputMode === 'mouse'
+                ? 'Click and hold on a glowing green sample to pick it up.'
+                : 'Pinch thumb & index finger together over a sample to pick it up!',
+          },
+          {
+            badge: 'SEAL SAMPLE',
+            text:
+              inputMode === 'mouse'
+                ? 'Drag it into the Specimen Bottle in the bottom-left and release.'
+                : 'Move it to your other open hand\'s Specimen Bottle (or corner bottle) and release.',
+          },
         ],
         buttons: getButtons(),
         dwellState,
@@ -254,18 +289,7 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   return { enter, update, draw, getButtons, needsFace };
 }
 
-function drawCameraViewfinder(ctx, camFrame, lockedId, progress, inputMode) {
-  if (!camFrame?.active && inputMode !== 'mouse') {
-    // Helpful subtle hint at bottom center when framing hands aren't raised yet
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.font = `600 16px ${FONT_DISPLAY}`;
-    ctx.fillStyle = 'rgba(255, 200, 69, 0.85)';
-    ctx.fillText('Make a 2-hand camera frame around a glowing clue to snap a photo', 540, 684);
-    ctx.restore();
-    return;
-  }
-
+function drawCameraViewfinder(ctx, camFrame, lockedId, progress) {
   if (!camFrame?.active) return;
   const cx = camFrame.x * 1280;
   const cy = camFrame.y * 720;
@@ -399,10 +423,20 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, th
   }
 
   if (item.discovered || isDragging) {
+    const labelText = isDragging ? `PICKED UP: ${item.label}` : item.label;
     ctx.font = `700 13px ${FONT_DISPLAY}`;
+    const lw = Math.ceil(ctx.measureText(labelText).width) + 18;
+    drawRoundRect(ctx, -lw / 2, 44, lw, 24, 7);
+    ctx.fillStyle = 'rgba(6, 15, 28, 0.90)';
+    ctx.fill();
+    ctx.strokeStyle = item.collected ? 'rgba(74, 222, 128, 0.65)' : `${accent}88`;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
     ctx.textAlign = 'center';
-    ctx.fillStyle = item.collected ? '#86efac' : '#f1f7ff';
-    ctx.fillText(isDragging ? `PICKED UP: ${item.label}` : item.label, 0, 56);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = item.collected ? '#86efac' : '#f4f9ff';
+    ctx.fillText(labelText, 0, 56);
   }
   ctx.restore();
 }
@@ -421,6 +455,18 @@ function drawSpecimenBottle(ctx, bottlePos, highlight, count, time) {
     ctx.arc(0, 0, 72, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    drawRoundRect(ctx, -56, -78, 112, 26, 8);
+    ctx.fillStyle = 'rgba(18, 62, 36, 0.96)';
+    ctx.fill();
+    ctx.strokeStyle = '#39ff6a';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 12px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#39ff6a';
+    ctx.fillText('DROP HERE', 0, -65);
   }
 
   drawRoundRect(ctx, -28, -26, 56, 68, 12);

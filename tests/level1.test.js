@@ -124,3 +124,16 @@ test('Level 1 hidden bush telegraph warns at the exact lane where the mutant eme
   assert.equal(typeof emergedSnap.mutant.variant, 'number');
   assert.notEqual(nextEmerged.mutant.variant, emergedSnap.mutant.variant, 'each mutant appearance must use a distinct monster face');
 });
+
+test('Level 1 cycles through 5 completely different mutant variants across a 5-hit battle without repeating', () => {
+  const lvl = createLevel1State(() => 0.35);
+  lvl.startPlaying();
+  const seenVariants = new Set();
+  for (let hit = 0; hit < 5; hit++) {
+    const s = advanceUntilVisible(lvl);
+    seenVariants.add(s.mutant.variant);
+    lvl.update(0.016, { aim: { x: s.mutant.x / 1280, y: s.mutant.y / 720 }, shootFired: true });
+  }
+  assert.equal(lvl.getSnapshot().phase, 'won');
+  assert.equal(seenVariants.size, 5, 'all 5 mutant encounters must use 5 distinct monster variants');
+});

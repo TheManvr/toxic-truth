@@ -13,7 +13,7 @@ export function createLevel1State(rng = Math.random) {
   let failReason = '';
   let lastLane = -1;
   let variantCursor = 0;
-  const VARIANT_COUNT = 4;
+  const VARIANT_COUNT = 5;
 
   const mutant = {
     state: 'hidden', // 'hidden' | 'emerging' | 'telegraph' | 'lunging' | 'hit' | 'dead'

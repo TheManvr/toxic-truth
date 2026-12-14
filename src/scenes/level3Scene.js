@@ -175,10 +175,25 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
     drawHud(
       ctx,
       {
-        title: 'Level 3 — Toxic Fog',
+        levelTag: 'LV 3',
+        shortTitle: 'Toxic Fog',
         oxygen: snap.oxygen,
         dodged: snap.dodgedCount,
         timeLeftSec: snap.timeLeftSec,
+        hint:
+          snap.phase === 'mask_warning'
+            ? {
+                control: inputMode === 'mouse' ? 'HOLD M KEY (1s)' : 'COVER NOSE & MOUTH',
+                goal: 'Secure your gas mask before the timer hits 0!',
+                accent: '#ff6b78',
+              }
+            : snap.phase === 'playing'
+            ? {
+                control: inputMode === 'mouse' ? 'MOUSE UP / DOWN' : 'MOVE HEAD UP / DOWN',
+                goal: `Pass through the glowing gaps (${snap.dodgedCount}/20 walls)`,
+                accent: '#39ff6a',
+              }
+            : null,
       },
       dwellState,
       {
@@ -200,14 +215,22 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
         title: 'LEVEL 3 — TOXIC FOG WALLS',
-        subtitle: 'Put on your gas mask quickly, then steer through 20 toxic fog walls or survive 60 seconds.',
+        subtitle: 'Secure your gas mask quickly, then steer through 20 toxic wall gaps (or survive 60s).',
         steps: [
-          inputMode === 'mouse'
-            ? 'Gas Mask: Hold M for 1 second before the 5-second warning expires.'
-            : 'Gas Mask: Cover your nose & mouth with BOTH hands for ~0.8s (locks ON once secured).',
-          inputMode === 'mouse'
-            ? 'Pass Through Gaps: Move Mouse Up/Down (or W/S / Arrow keys) through the openings in each toxic wall.'
-            : 'Pass Through Gaps: Move your head gently up and down to pass through each toxic fog wall opening.',
+          {
+            badge: 'PUT ON MASK',
+            text:
+              inputMode === 'mouse'
+                ? 'Hold the M key for 1 second before the 5s warning expires.'
+                : 'Cover your nose & mouth with BOTH hands for ~0.8s (locks ON automatically).',
+          },
+          {
+            badge: 'PASS GAPS',
+            text:
+              inputMode === 'mouse'
+                ? 'Move your mouse Up/Down (or W/S) through the glowing gaps.'
+                : 'Move your head gently Up/Down to steer through each glowing wall gap.',
+          },
         ],
         buttons: getButtons(),
         dwellState,
@@ -239,11 +262,14 @@ function drawResearcher(ctx, x, y, maskOn) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Head — rounder youthful pale-tan face (หน้ากลมขึ้น ผิวแทนซีด)
-  ctx.fillStyle = '#cbb094';
+  // Head — rounder youthful warm-tan face (หน้ากลมขึ้น ผิวแทนขึ้น)
+  ctx.fillStyle = '#b07a4c';
   ctx.beginPath();
   ctx.ellipse(0, -10, 22.5, 20.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = '#7d502d';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
 
   // Short dark hair (ผมสั้น)
   ctx.fillStyle = '#151c26';
@@ -332,5 +358,15 @@ function drawToxicWall(ctx, w, time) {
     ctx.lineWidth = 2;
     ctx.strokeRect(left, seg.y, w.width, seg.h);
   }
+
+  // Clear glowing SAFE GAP directional marker inside the opening
+  const gapMidY = (w.gapTop + w.gapBottom) * 0.5;
+  const arrowAlpha = 0.45 + Math.sin(time * 6 + w.id) * 0.25;
+  ctx.fillStyle = `rgba(140, 255, 180, ${arrowAlpha})`;
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('◀ SAFE ▶', w.x, gapMidY);
+
   ctx.restore();
 }

@@ -117,46 +117,31 @@ export function createLevel5Scene({ audio, gameState, vocabCard, assets }) {
     leftFog.addColorStop(0, `rgba(57, 255, 106, ${0.15 + snap.fogProgress * 0.42})`);
     leftFog.addColorStop(1, 'rgba(57, 255, 106, 0)');
     ctx.fillStyle = leftFog;
-    ctx.fillRect(0, 76, fogW, 644);
+    ctx.fillRect(0, 82, fogW, 638);
 
     const rightFog = ctx.createLinearGradient(1280, 0, 1280 - fogW, 0);
     rightFog.addColorStop(0, `rgba(57, 255, 106, ${0.15 + snap.fogProgress * 0.42})`);
     rightFog.addColorStop(1, 'rgba(57, 255, 106, 0)');
     ctx.fillStyle = rightFog;
-    ctx.fillRect(1280 - fogW, 76, fogW, 644);
+    ctx.fillRect(1280 - fogW, 82, fogW, 638);
 
-    // Build step guidance banner
-    if (snap.phase === 'playing' || snap.phase === 'won') {
-      drawRoundRect(ctx, 340, 490, 600, 44, 12);
-      ctx.fillStyle = 'rgba(7, 17, 30, 0.88)';
-      ctx.fill();
-      ctx.strokeStyle = snap.phase === 'won' ? '#39ff6a' : 'rgba(255, 200, 69, 0.6)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `700 18px ${FONT_DISPLAY}`;
-      ctx.fillStyle = snap.phase === 'won' ? '#39ff6a' : '#ffc845';
-      ctx.fillText(snap.feedbackMessage, 640, 512);
-    }
     ctx.restore();
-
-    const stepLabel =
-      snap.buildStep === 'frame'
-        ? 'Phase 1/3: Frame'
-        : snap.buildStep === 'roof'
-        ? 'Phase 2/3: Roof'
-        : snap.buildStep === 'tie'
-        ? 'Phase 3/3: Tie Rope'
-        : 'Shelter Complete!';
 
     drawHud(
       ctx,
       {
-        title: 'Level 5 — Shelter',
-        buildLabel: stepLabel,
+        levelTag: 'LV 5',
+        shortTitle: 'Shelter',
+        buildStep: snap.phase === 'won' ? 'done' : snap.buildStep,
         timeLeftSec: snap.timeLeftSec,
+        hint:
+          snap.phase === 'playing' || snap.phase === 'won'
+            ? {
+                control: inputMode === 'mouse' ? 'DRAG & DROP' : 'PINCH & DRAG',
+                goal: snap.feedbackMessage,
+                accent: snap.phase === 'won' ? '#39ff6a' : '#ffc845',
+              }
+            : null,
       },
       dwellState,
       { videoEl, rawTracking, inputMode }
@@ -165,12 +150,19 @@ export function createLevel5Scene({ audio, gameState, vocabCard, assets }) {
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
         title: 'LEVEL 5 — SHELTER',
-        subtitle: 'Build a shelter within 90 seconds before the next wave of toxic fog arrives.',
+        subtitle: 'Build your shelter within 90 seconds before the next wave of toxic fog arrives.',
         steps: [
-          inputMode === 'mouse'
-            ? 'Drag & Drop: Click and drag materials from the forest floor into the glowing blueprint slots.'
-            : 'Drag & Drop: Pinch thumb & index finger on a material, move it onto a glowing slot, then open fingers.',
-          'Build Order: Step 1 Frame (3 Branches) → Step 2 Roof (2 Leaf Bundles) → Step 3 Tie (1 Rope).',
+          {
+            badge: 'DRAG & DROP',
+            text:
+              inputMode === 'mouse'
+                ? 'Click & drag highlighted materials into the glowing yellow blueprint slots.'
+                : 'Pinch a highlighted material, drag it onto a glowing yellow slot, then open fingers.',
+          },
+          {
+            badge: 'BUILD ORDER',
+            text: '1. Frame (3 Branches)  →  2. Roof (2 Leaf Bundles)  →  3. Tie (1 Rope).',
+          },
         ],
         buttons: getButtons(),
         dwellState,
@@ -296,14 +288,26 @@ function drawShelterBlueprint(ctx, slots, buildStep, time) {
 function drawMaterial(ctx, item, dragging, highlighted) {
   ctx.save();
   ctx.translate(item.x, item.y);
+  if (!dragging && !highlighted) ctx.globalAlpha = 0.45;
   if (dragging) ctx.scale(1.15, 1.15);
 
   drawRoundRect(ctx, -64, -36, 128, 72, 14);
-  ctx.fillStyle = dragging ? 'rgba(28, 58, 44, 0.96)' : 'rgba(11, 24, 42, 0.92)';
+  ctx.fillStyle = dragging ? 'rgba(28, 58, 44, 0.96)' : 'rgba(11, 24, 42, 0.94)';
   ctx.fill();
   ctx.strokeStyle = dragging ? '#39ff6a' : highlighted ? '#ffc845' : '#325a85';
   ctx.lineWidth = dragging || highlighted ? 3 : 1.8;
   ctx.stroke();
+
+  if (highlighted && !dragging) {
+    drawRoundRect(ctx, -30, -52, 60, 20, 6);
+    ctx.fillStyle = '#ffc845';
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 11px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#07111f';
+    ctx.fillText('GRAB', 0, -42);
+  }
 
   // Material icon
   if (item.kind === 'large_branch' || item.kind === 'small_branch') {

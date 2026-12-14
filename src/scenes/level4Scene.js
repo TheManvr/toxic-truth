@@ -153,11 +153,20 @@ export function createLevel4Scene({ audio, gameState, vocabCard, assets }) {
     drawHud(
       ctx,
       {
-        title: 'Level 4 — Hungry',
+        levelTag: 'LV 4',
+        shortTitle: 'Hungry',
         hearts: snap.hearts,
         maxHearts: snap.maxRotten,
         energy: snap.goodCaught,
         targetEnergy: snap.targetGood,
+        hint:
+          snap.phase === 'playing'
+            ? {
+                control: inputMode === 'mouse' ? 'SLIDE MOUSE' : 'SLIDE OPEN PALM',
+                goal: 'Catch Red/Gold Fruit (+1)  ·  Avoid Dark Rotten Fruit (✕)',
+                accent: '#39ff6a',
+              }
+            : null,
       },
       dwellState,
       { videoEl, rawTracking, inputMode }
@@ -166,12 +175,19 @@ export function createLevel4Scene({ audio, gameState, vocabCard, assets }) {
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
         title: 'LEVEL 4 — HUNGRY',
-        subtitle: 'Catch 10 fresh or ripe fruits to restore your energy. Avoid dark-spotted rotten fruit!',
+        subtitle: 'Catch 10 fresh or ripe fruits to restore energy. Avoid dark rotten fruit!',
         steps: [
-          inputMode === 'mouse'
-            ? 'Move Basket: Slide your mouse left and right along the forest floor.'
-            : 'Move Basket: Hold an open palm toward the camera and slide it left or right.',
-          'Good Fruit (Red / Golden): Restores +1 Energy. Rotten Fruit (Dark Green Spots): Costs 1 Heart (3 = Defeat).',
+          {
+            badge: 'MOVE BASKET',
+            text:
+              inputMode === 'mouse'
+                ? 'Slide your mouse left and right along the forest floor.'
+                : 'Hold an open palm toward the camera and slide it left or right.',
+          },
+          {
+            badge: 'GOOD vs ROTTEN',
+            text: 'Red / Gold = +1 Energy. Dark Green (✕) = Rotten (-1 Heart, 3 = Defeat).',
+          },
         ],
         buttons: getButtons(),
         dwellState,
@@ -213,13 +229,20 @@ function drawFruit(ctx, f, time) {
     ctx.arc(-4, 11, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Buzzing tiny flies
+    // Buzzing tiny flies + clear red/lime X danger badge so rotten fruit is unmistakable
     ctx.fillStyle = '#bef264';
     const fx = Math.cos(time * 9 + f.id) * 26;
     const fy = Math.sin(time * 12 + f.id) * 18 - 18;
     ctx.beginPath();
     ctx.arc(fx, fy, 3, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.strokeStyle = '#ff6b78';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-8, -8); ctx.lineTo(8, 8);
+    ctx.moveTo(8, -8); ctx.lineTo(-8, 8);
+    ctx.stroke();
   } else {
     const isFresh = f.kind === 'fresh';
     const baseColor = isFresh ? '#ef4444' : '#f59e0b';

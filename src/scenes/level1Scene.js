@@ -7,6 +7,7 @@ const MUTANT_SPRITES = [
   'assets/sprites/mutant_2.png',
   'assets/sprites/mutant_3.png',
   'assets/sprites/mutant_boss.png',
+  'assets/sprites/mutant_5.png',
 ];
 
 export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
@@ -133,7 +134,7 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
     ctx.fillStyle = beam;
     ctx.fillRect(0, 0, 1280, 720);
 
-    // Mutant creature behind/above bushes (4 distinct terrifying variants, never repeating consecutively)
+    // Mutant creature behind/above bushes (5 completely distinct terrifying variants, never repeating across 5 HP)
     if (snap.mutant.state !== 'hidden' && snap.mutant.state !== 'dead') {
       const spritePath = MUTANT_SPRITES[(snap.mutant.variant || 0) % MUTANT_SPRITES.length];
       const bossImg = assets.getImage(spritePath) || assets.getImage('assets/sprites/mutant_boss.png');
@@ -178,12 +179,21 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
     drawHud(
       ctx,
       {
-        title: 'Level 1 — Crash Site',
+        levelTag: 'LV 1',
+        shortTitle: 'Crash Site',
         hearts: snap.hearts,
         maxHearts: 3,
         bullets: snap.bullets,
         mutantHp: snap.mutantHp,
         maxMutantHp: snap.maxMutantHp,
+        hint:
+          snap.phase === 'playing'
+            ? {
+                control: inputMode === 'mouse' ? 'MOVE + LEFT CLICK' : 'OPEN HAND → FIST',
+                goal: `Shoot all 5 mutants before they lunge! (${snap.mutantHp} left)`,
+                accent: '#ffc845',
+              }
+            : null,
       },
       dwellState,
       { videoEl, rawTracking, inputMode }
@@ -193,14 +203,22 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
     if (snap.phase === 'tutorial') {
       drawTutorialModal(ctx, {
         title: 'LEVEL 1 — CRASH SITE',
-        subtitle: 'Defeat the mutated forest beast before it mauls you or your ammo runs out.',
+        subtitle: 'Defeat all 5 mutated forest beasts before they attack or your 12 bullets run out.',
         steps: [
-          inputMode === 'mouse'
-            ? 'Aim: Move your mouse crosshair over the mutant.'
-            : 'Aim: Hold your open hand in front of the camera and move smoothly to aim.',
-          inputMode === 'mouse'
-            ? 'Shoot: Left-click to fire (12 bullets, mutant has 5 HP).'
-            : 'Shoot: Clench your open hand into a fist to fire 1 bullet, then open your hand again for the next shot.',
+          {
+            badge: 'AIM',
+            text:
+              inputMode === 'mouse'
+                ? 'Move your mouse crosshair onto the mutant as it pops out.'
+                : 'Hold your open palm in front of the camera to move the crosshair.',
+          },
+          {
+            badge: 'SHOOT',
+            text:
+              inputMode === 'mouse'
+                ? 'Left-click when locked on to fire (12 bullets total).'
+                : 'Clench your open hand into a fist to shoot, then open again for the next shot.',
+          },
         ],
         buttons: getButtons(),
         dwellState,
@@ -298,12 +316,22 @@ function drawBushes(ctx, mutant) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-  // Rustle indicator when hidden
-  if (mutant.state === 'hidden' && mutant.timer < 0.35) {
-    ctx.fillStyle = 'rgba(255, 200, 69, 0.7)';
-    ctx.font = `700 18px ${FONT_DISPLAY}`;
+  // Clear glowing ambush warning badge above the bush lane where the next mutant emerges
+  if (mutant.state === 'hidden' && mutant.timer < 0.48) {
+    const bx = mutant.x;
+    const by = 438;
+    drawRoundRect(ctx, bx - 74, by - 22, 148, 34, 10);
+    ctx.fillStyle = 'rgba(28, 18, 6, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = '#ffc845';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffc845';
+    ctx.font = `700 15px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    ctx.fillText('!', mutant.x, 455);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚠ WATCH HERE', bx, by - 5);
   }
   ctx.restore();
 }
@@ -311,9 +339,9 @@ function drawBushes(ctx, mutant) {
 function drawCrosshair(ctx, x, y, lockedOn, firing) {
   ctx.save();
   const color = firing ? '#ffffff' : lockedOn ? '#ff4757' : '#ffc845';
-  const r = firing ? 36 : lockedOn ? 26 : 30;
+  const r = firing ? 38 : lockedOn ? 26 : 30;
   ctx.strokeStyle = color;
-  ctx.lineWidth = lockedOn ? 3.5 : 2.5;
+  ctx.lineWidth = lockedOn ? 4 : 2.5;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();
@@ -327,45 +355,99 @@ function drawCrosshair(ctx, x, y, lockedOn, firing) {
 
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  ctx.arc(x, y, 4.5, 0, Math.PI * 2);
   ctx.fill();
+
+  if (lockedOn && !firing) {
+    drawRoundRect(ctx, x - 58, y + r + 10, 116, 24, 7);
+    ctx.fillStyle = 'rgba(255, 45, 65, 0.92)';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 12px ${FONT_DISPLAY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LOCKED — FIRE!', x, y + r + 22);
+  }
   ctx.restore();
 }
 
 export function drawTutorialModal(ctx, { title, subtitle, steps, buttons, dwellState }) {
   ctx.save();
-  ctx.fillStyle = 'rgba(4, 9, 18, 0.84)';
-  ctx.fillRect(0, 76, 1280, 644);
+  ctx.fillStyle = 'rgba(4, 9, 18, 0.86)';
+  ctx.fillRect(0, 82, 1280, 638);
 
-  drawRoundRect(ctx, 190, 118, 900, 510, 20);
-  ctx.fillStyle = 'rgba(10, 23, 40, 0.96)';
+  drawRoundRect(ctx, 160, 112, 960, 520, 22);
+  ctx.fillStyle = 'rgba(9, 20, 36, 0.97)';
   ctx.fill();
   ctx.strokeStyle = '#39ff6a';
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.font = `700 34px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#39ff6a';
-  ctx.fillText(title, 640, 178);
+  ctx.fillText(title, 640, 174);
 
   ctx.font = `500 19px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#d3e7fa';
-  ctx.fillText(subtitle, 640, 220);
+  wrapText(ctx, subtitle, 640, 214, 860, 26, 'center');
 
-  steps.forEach((line, idx) => {
-    const sy = 250 + idx * 88;
-    drawRoundRect(ctx, 236, sy, 808, 74, 12);
-    ctx.fillStyle = 'rgba(18, 38, 64, 0.85)';
+  // Clean 2-column visual Step Cards (much faster & easier to scan!)
+  const count = Math.min(2, steps.length);
+  const cardW = count === 2 ? 426 : 860;
+  const cardH = 228;
+  const gap = 28;
+  const startX = count === 2 ? 640 - cardW - gap / 2 : 640 - cardW / 2;
+  const cardY = 266;
+
+  steps.slice(0, 2).forEach((step, idx) => {
+    const cx = startX + idx * (cardW + gap);
+    const isObj = typeof step === 'object' && step !== null;
+    const rawStr = isObj ? step.text : String(step);
+    const colonIdx = !isObj ? rawStr.indexOf(':') : -1;
+    const badgeText = isObj
+      ? step.badge
+      : colonIdx > 0 && colonIdx < 24
+      ? rawStr.slice(0, colonIdx).toUpperCase()
+      : `STEP ${idx + 1}`;
+    const bodyText = isObj ? step.text : colonIdx > 0 && colonIdx < 24 ? rawStr.slice(colonIdx + 1).trim() : rawStr;
+    const accent = idx === 0 ? '#7dd3fc' : '#ffc845';
+
+    drawRoundRect(ctx, cx, cardY, cardW, cardH, 16);
+    ctx.fillStyle = 'rgba(15, 33, 56, 0.92)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = `${accent}66`;
+    ctx.lineWidth = 2;
     ctx.stroke();
 
+    // Numbered circle badge
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(cx + 38, cardY + 42, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 18px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#07111f';
+    ctx.fillText(String(idx + 1), cx + 38, cardY + 43);
+
+    // Bold short action headline
     ctx.textAlign = 'left';
-    ctx.font = `500 17px ${FONT_DISPLAY}`;
-    ctx.fillStyle = '#eef6ff';
-    wrapText(ctx, line, 260, sy + 28, 760, 23, 'left');
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 21px ${FONT_DISPLAY}`;
+    ctx.fillStyle = accent;
+    ctx.fillText(badgeText, cx + 68, cardY + 42);
+
+    // Subtle divider
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(cx + 22, cardY + 74, cardW - 44, 1.5);
+
+    // Concise high-contrast instruction body
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `500 18px ${FONT_DISPLAY}`;
+    ctx.fillStyle = '#f0f7ff';
+    wrapText(ctx, bodyText, cx + 24, cardY + 110, cardW - 48, 28, 'left');
   });
 
   for (const btn of buttons) {

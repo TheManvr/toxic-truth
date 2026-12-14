@@ -77,6 +77,7 @@ async function boot() {
     'assets/sprites/mutant_2.png',
     'assets/sprites/mutant_3.png',
     'assets/sprites/mutant_boss.png',
+    'assets/sprites/mutant_5.png',
   ]);
 
   const tracking = new TrackingEngine({ vendorBase: './vendor/mediapipe' });
