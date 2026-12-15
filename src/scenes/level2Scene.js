@@ -145,11 +145,11 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
       drawEvidenceItem(ctx, item, time, snap.photoTargetId === item.id ? snap.photoHoldProgress : 0, false, thumb);
     }
 
-    // 3. Darkness fog-of-war mask with radial flashlight cone + discovered halos
+    // 3. Darkness fog-of-war mask with realistic warm flashlight beam + discovered halos
     if (maskCtx && snap.phase === 'playing') {
       maskCtx.globalCompositeOperation = 'source-over';
       maskCtx.clearRect(0, 0, 1280, 720);
-      maskCtx.fillStyle = 'rgba(2, 6, 12, 0.92)';
+      maskCtx.fillStyle = 'rgba(2, 6, 12, 0.91)';
       maskCtx.fillRect(0, 0, 1280, 720);
 
       maskCtx.globalCompositeOperation = 'destination-out';
@@ -159,24 +159,24 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
         45,
         snap.lightPos.x,
         snap.lightPos.y,
-        255
+        265
       );
       cone.addColorStop(0, 'rgba(0,0,0,1)');
-      cone.addColorStop(0.7, 'rgba(0,0,0,0.88)');
+      cone.addColorStop(0.68, 'rgba(0,0,0,0.88)');
       cone.addColorStop(1, 'rgba(0,0,0,0)');
       maskCtx.fillStyle = cone;
       maskCtx.beginPath();
-      maskCtx.arc(snap.lightPos.x, snap.lightPos.y, 255, 0, Math.PI * 2);
+      maskCtx.arc(snap.lightPos.x, snap.lightPos.y, 265, 0, Math.PI * 2);
       maskCtx.fill();
 
       for (const item of activeItems) {
         if (!item.discovered) continue;
-        const halo = maskCtx.createRadialGradient(item.x, item.y, 12, item.x, item.y, 88);
-        halo.addColorStop(0, 'rgba(0,0,0,0.78)');
+        const halo = maskCtx.createRadialGradient(item.x, item.y, 12, item.x, item.y, 92);
+        halo.addColorStop(0, 'rgba(0,0,0,0.82)');
         halo.addColorStop(1, 'rgba(0,0,0,0)');
         maskCtx.fillStyle = halo;
         maskCtx.beginPath();
-        maskCtx.arc(item.x, item.y, 88, 0, Math.PI * 2);
+        maskCtx.arc(item.x, item.y, 92, 0, Math.PI * 2);
         maskCtx.fill();
       }
 
@@ -184,39 +184,41 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
         const bGlow = maskCtx.createRadialGradient(
           snap.bottlePos.x,
           snap.bottlePos.y,
-          20,
+          24,
           snap.bottlePos.x,
           snap.bottlePos.y,
-          130
+          145
         );
-        bGlow.addColorStop(0, 'rgba(0,0,0,0.92)');
+        bGlow.addColorStop(0, 'rgba(0,0,0,0.95)');
         bGlow.addColorStop(1, 'rgba(0,0,0,0)');
         maskCtx.fillStyle = bGlow;
         maskCtx.beginPath();
-        maskCtx.arc(snap.bottlePos.x, snap.bottlePos.y, 130, 0, Math.PI * 2);
+        maskCtx.arc(snap.bottlePos.x, snap.bottlePos.y, 145, 0, Math.PI * 2);
         maskCtx.fill();
       }
 
       ctx.drawImage(maskCanvas, 0, 0);
+
+      // Subtle warm flashlight rim + drifting illuminated forest dust motes
+      drawFlashlightAtmosphere(ctx, snap.lightPos.x, snap.lightPos.y, time);
     }
 
-    // 4. Stage-specific interactive overlay: Camera Viewfinder (Stage 1) vs Specimen Bottle (Stage 2)
+    // 4. Stage-specific interactive overlay: DSLR Forensic Viewfinder (2A) vs 3D Glass Lab Jar (2B)
     if (snap.phase === 'playing') {
       if (snap.stage === 'photo') {
-        drawCameraViewfinder(ctx, input?.cameraFrame, snap.photoTargetId, snap.photoHoldProgress, inputMode);
+        drawCameraViewfinder(ctx, input?.cameraFrame, snap.photoTargetId, snap.photoHoldProgress, time);
       } else {
         drawSpecimenBottle(ctx, snap.bottlePos, Boolean(snap.draggedSampleId), snap.samplesCount, time);
       }
     }
 
-    // 5. Picked-up biological sample floating above darkness
+    // 5. Picked-up biological sample floating above darkness with glowing magnetic tether
     if (snap.stage === 'sample' && snap.draggedSampleId && snap.dragPos) {
       const item = activeItems.find((i) => i.id === snap.draggedSampleId);
       if (item) {
-        // Lifted drop-shadow + guide line to specimen bottle
-        ctx.strokeStyle = 'rgba(57, 255, 106, 0.55)';
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = 'rgba(57, 255, 106, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([9, 6]);
         ctx.beginPath();
         ctx.moveTo(snap.dragPos.x, snap.dragPos.y);
         ctx.lineTo(snap.bottlePos.x, snap.bottlePos.y);
@@ -306,7 +308,7 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
             text:
               inputMode === 'mouse'
                 ? 'Drag it into the Specimen Bottle in the bottom-left and release.'
-                : 'Move it to your other open hand\'s Specimen Bottle (or corner bottle) and release.',
+                : "Move it to your other open hand's Specimen Bottle (or corner bottle) and release.",
           },
         ],
         buttons: getButtons(),
@@ -318,54 +320,95 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   return { enter, update, draw, getButtons, needsFace };
 }
 
-function drawCameraViewfinder(ctx, camFrame, lockedId, progress) {
+function drawFlashlightAtmosphere(ctx, lx, ly, time) {
+  ctx.save();
+  // Warm realistic flashlight tint inside beam
+  const warm = ctx.createRadialGradient(lx, ly, 16, lx, ly, 235);
+  warm.addColorStop(0, 'rgba(255, 236, 175, 0.12)');
+  warm.addColorStop(0.65, 'rgba(255, 220, 130, 0.04)');
+  warm.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = warm;
+  ctx.beginPath();
+  ctx.arc(lx, ly, 235, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Softly glowing illuminated spores drifting near beam
+  for (let i = 0; i < 8; i++) {
+    const a = time * 0.65 + i * 0.85;
+    const dist = 48 + ((i * 29) % 135);
+    const px = lx + Math.cos(a) * dist;
+    const py = ly + Math.sin(a * 1.2) * dist * 0.75;
+    ctx.fillStyle = `rgba(255, 244, 195, ${0.22 + Math.sin(time * 4 + i) * 0.14})`;
+    ctx.beginPath();
+    ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCameraViewfinder(ctx, camFrame, lockedId, progress, time) {
   if (!camFrame?.active) return;
   const cx = camFrame.x * 1280;
   const cy = camFrame.y * 720;
-  const fw = Math.max(190, Math.min(340, (camFrame.width || 0.22) * 1280));
-  const fh = Math.max(145, Math.min(240, (camFrame.height || 0.22) * 720));
+  const fw = Math.max(210, Math.min(350, (camFrame.width || 0.23) * 1280));
+  const fh = Math.max(155, Math.min(250, (camFrame.height || 0.23) * 720));
   const x = cx - fw / 2;
   const y = cy - fh / 2;
-  const corner = 26;
+  const corner = 28;
   const color = lockedId ? '#39ff6a' : '#ffc845';
 
   ctx.save();
-  ctx.fillStyle = lockedId ? 'rgba(57, 255, 106, 0.08)' : 'rgba(255, 200, 69, 0.05)';
+  ctx.fillStyle = lockedId ? 'rgba(57, 255, 106, 0.09)' : 'rgba(255, 200, 69, 0.05)';
   ctx.fillRect(x, y, fw, fh);
 
-  // Camera viewfinder L-brackets
+  // Subtle rule-of-thirds viewfinder grid
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + fw / 3, y); ctx.lineTo(x + fw / 3, y + fh);
+  ctx.moveTo(x + (fw * 2) / 3, y); ctx.lineTo(x + (fw * 2) / 3, y + fh);
+  ctx.moveTo(x, y + fh / 3); ctx.lineTo(x + fw, y + fh / 3);
+  ctx.moveTo(x, y + (fh * 2) / 3); ctx.lineTo(x + fw, y + (fh * 2) / 3);
+  ctx.stroke();
+
+  // Crisp DSLR L-brackets
   ctx.strokeStyle = color;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  // Top-left
   ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
-  // Top-right
   ctx.moveTo(x + fw - corner, y); ctx.lineTo(x + fw, y); ctx.lineTo(x + fw, y + corner);
-  // Bottom-left
   ctx.moveTo(x, y + fh - corner); ctx.lineTo(x, y + fh); ctx.lineTo(x + corner, y + fh);
-  // Bottom-right
   ctx.moveTo(x + fw - corner, y + fh); ctx.lineTo(x + fw, y + fh); ctx.lineTo(x + fw, y + fh - corner);
   ctx.stroke();
 
-  // Center focus cross + 0.5s shutter ring
+  // Center autofocus box + shutter ring
   ctx.lineWidth = 2;
+  ctx.strokeStyle = color;
+  ctx.strokeRect(cx - 20, cy - 20, 40, 40);
   ctx.beginPath();
-  ctx.moveTo(cx - 12, cy); ctx.lineTo(cx + 12, cy);
-  ctx.moveTo(cx, cy - 12); ctx.lineTo(cx, cy + 12);
+  ctx.moveTo(cx - 10, cy); ctx.lineTo(cx + 10, cy);
+  ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy + 10);
   ctx.stroke();
 
   if (progress > 0) {
     ctx.beginPath();
-    ctx.arc(cx, cy, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.arc(cx, cy, 44, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     ctx.stroke();
   }
 
-  ctx.font = `700 13px ${FONT_DISPLAY}`;
+  // Top DSLR telemetry strip
+  const blinkRec = Math.sin(time * 8) > 0;
+  ctx.font = `700 12px ${FONT_DISPLAY}`;
   ctx.textAlign = 'left';
-  ctx.fillStyle = color;
-  ctx.fillText(lockedId ? '● LOCKED — HOLD!' : '○ CAMERA FRAME', x + 10, y - 10);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = lockedId ? '#39ff6a' : blinkRec ? '#ff4757' : '#ffc845';
+  ctx.fillText(lockedId ? '● AF LOCKED — HOLD!' : '● REC   RAW', x + 10, y - 10);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(220, 238, 255, 0.78)';
+  ctx.fillText('ISO 1600  1/250  F2.8', x + fw - 8, y + fh + 16);
   ctx.restore();
 }
 
@@ -379,19 +422,37 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, th
   if (isDragging) {
     ctx.scale(1.24, 1.24);
     ctx.shadowColor = '#39ff6a';
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 24;
   }
 
-  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 62 * pulse);
-  glow.addColorStop(0, item.collected ? 'rgba(74, 222, 128, 0.25)' : isPhoto ? 'rgba(255, 200, 69, 0.42)' : 'rgba(57, 255, 106, 0.42)');
+  // Outer forensic beacon glow
+  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 66 * pulse);
+  glow.addColorStop(
+    0,
+    item.collected ? 'rgba(74, 222, 128, 0.25)' : isPhoto ? 'rgba(255, 200, 69, 0.45)' : 'rgba(57, 255, 106, 0.45)'
+  );
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, 62 * pulse, 0, Math.PI * 2);
+  ctx.arc(0, 0, 66 * pulse, 0, Math.PI * 2);
   ctx.fill();
 
+  // Subtle rotating forensic scanner ring on uncollected items
+  if (!item.collected) {
+    ctx.save();
+    ctx.rotate(time * (isPhoto ? 0.9 : -1.1) + item.x * 0.01);
+    ctx.strokeStyle = `${accent}99`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   const radius = 38;
-  ctx.fillStyle = isDragging ? 'rgba(25, 58, 42, 0.96)' : 'rgba(12, 26, 40, 0.92)';
+  ctx.fillStyle = isDragging ? 'rgba(25, 58, 42, 0.96)' : 'rgba(10, 22, 36, 0.94)';
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fill();
@@ -403,14 +464,15 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, th
     ctx.clip();
     ctx.drawImage(thumbImg, -radius, -radius, radius * 2, radius * 2);
     if (item.collected) {
-      ctx.fillStyle = 'rgba(10, 38, 22, 0.52)';
+      ctx.fillStyle = 'rgba(10, 38, 22, 0.55)';
       ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
     }
     ctx.restore();
   }
 
+  // Metallic double rim bezel
   ctx.strokeStyle = accent;
-  ctx.lineWidth = isDragging ? 4 : 3;
+  ctx.lineWidth = isDragging ? 4 : 3.2;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
@@ -418,34 +480,25 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, th
 
   if (item.collected) {
     ctx.strokeStyle = '#4ade80';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-13, 1);
     ctx.lineTo(-3, 11);
     ctx.lineTo(15, -11);
     ctx.stroke();
-  } else if (!thumbImg) {
-    ctx.fillStyle = accent;
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.5;
-    if (isPhoto) {
-      drawRoundRect(ctx, -15, -9, 30, 20, 4);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 1, 6, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.quadraticCurveTo(13, 2, 0, 14);
-      ctx.quadraticCurveTo(-13, 2, 0, -14);
-      ctx.fill();
-    }
+  } else {
+    // Twinkling discovery glint star on upper-right edge
+    const glint = 0.5 + Math.sin(time * 7 + item.y) * 0.5;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.4 + glint * 0.55})`;
+    ctx.beginPath();
+    ctx.arc(24, -24, 3.2 + glint * 2, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   if (photoProgress > 0) {
     ctx.beginPath();
-    ctx.arc(0, 0, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * photoProgress);
+    ctx.arc(0, 0, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * photoProgress);
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
     ctx.stroke();
@@ -455,8 +508,8 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, th
     const labelText = isDragging ? `PICKED UP: ${item.label}` : item.label;
     ctx.font = `700 13px ${FONT_DISPLAY}`;
     const lw = Math.ceil(ctx.measureText(labelText).width) + 18;
-    drawRoundRect(ctx, -lw / 2, 44, lw, 24, 7);
-    ctx.fillStyle = 'rgba(6, 15, 28, 0.90)';
+    drawRoundRect(ctx, -lw / 2, 46, lw, 24, 7);
+    ctx.fillStyle = 'rgba(6, 15, 28, 0.92)';
     ctx.fill();
     ctx.strokeStyle = item.collected ? 'rgba(74, 222, 128, 0.65)' : `${accent}88`;
     ctx.lineWidth = 1.4;
@@ -465,28 +518,37 @@ function drawEvidenceItem(ctx, item, time, photoProgress, isDragging = false, th
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = item.collected ? '#86efac' : '#f4f9ff';
-    ctx.fillText(labelText, 0, 56);
+    ctx.fillText(labelText, 0, 58);
   }
   ctx.restore();
 }
 
 function drawSpecimenBottle(ctx, bottlePos, highlight, count, time) {
-  const pulse = highlight ? 1 + Math.sin(time * 8) * 0.08 : 1;
+  const pulse = highlight ? 1 + Math.sin(time * 8) * 0.07 : 1;
   ctx.save();
   ctx.translate(bottlePos.x, bottlePos.y);
   ctx.scale(pulse, pulse);
 
+  // Soft bio-glow aura behind lab jar
+  const aura = ctx.createRadialGradient(0, 8, 12, 0, 8, 78);
+  aura.addColorStop(0, highlight ? 'rgba(57, 255, 106, 0.42)' : 'rgba(125, 211, 252, 0.22)');
+  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 8, 78, 0, Math.PI * 2);
+  ctx.fill();
+
   if (highlight) {
     ctx.strokeStyle = '#39ff6a';
     ctx.lineWidth = 3;
-    ctx.setLineDash([7, 5]);
+    ctx.setLineDash([8, 5]);
     ctx.beginPath();
-    ctx.arc(0, 0, 72, 0, Math.PI * 2);
+    ctx.arc(0, 4, 76, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    drawRoundRect(ctx, -56, -78, 112, 26, 8);
-    ctx.fillStyle = 'rgba(18, 62, 36, 0.96)';
+    drawRoundRect(ctx, -56, -86, 112, 26, 8);
+    ctx.fillStyle = 'rgba(14, 56, 32, 0.96)';
     ctx.fill();
     ctx.strokeStyle = '#39ff6a';
     ctx.lineWidth = 1.8;
@@ -495,29 +557,115 @@ function drawSpecimenBottle(ctx, bottlePos, highlight, count, time) {
     ctx.textBaseline = 'middle';
     ctx.font = `700 12px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#39ff6a';
-    ctx.fillText('DROP HERE', 0, -65);
+    ctx.fillText('DROP HERE', 0, -73);
   }
 
-  drawRoundRect(ctx, -28, -26, 56, 68, 12);
-  ctx.fillStyle = 'rgba(15, 42, 64, 0.88)';
+  // 3D Glass lab jar body
+  const glassGrad = ctx.createLinearGradient(-34, 0, 34, 0);
+  glassGrad.addColorStop(0, 'rgba(130, 210, 255, 0.28)');
+  glassGrad.addColorStop(0.28, 'rgba(18, 44, 68, 0.88)');
+  glassGrad.addColorStop(0.75, 'rgba(10, 26, 44, 0.92)');
+  glassGrad.addColorStop(1, 'rgba(130, 210, 255, 0.22)');
+
+  drawRoundRect(ctx, -33, -24, 66, 74, 15);
+  ctx.fillStyle = glassGrad;
   ctx.fill();
+
+  // Rising glowing bio-liquid + animated bubbles clipped inside glass jar
+  const fillH = Math.min(1, count / 5) * 58;
+  if (fillH > 0) {
+    ctx.save();
+    drawRoundRect(ctx, -29, -20, 58, 66, 12);
+    ctx.clip();
+
+    const liqTop = 46 - fillH;
+    const liqGrad = ctx.createLinearGradient(0, liqTop, 0, 48);
+    liqGrad.addColorStop(0, 'rgba(134, 255, 120, 0.85)');
+    liqGrad.addColorStop(1, 'rgba(16, 138, 62, 0.92)');
+    ctx.fillStyle = liqGrad;
+    ctx.beginPath();
+    ctx.moveTo(-32, 48);
+    ctx.lineTo(-32, liqTop);
+    ctx.quadraticCurveTo(0, liqTop + Math.sin(time * 6) * 4, 32, liqTop);
+    ctx.lineTo(32, 48);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated rising glowing bubbles inside liquid
+    ctx.fillStyle = 'rgba(220, 255, 200, 0.72)';
+    for (let i = 0; i < 4; i++) {
+      const bx = -16 + i * 11;
+      const by = 44 - ((time * 28 + i * 17) % Math.max(8, fillH));
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.4 + (i % 2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Printed translucent forensic band label on jar
+  ctx.fillStyle = 'rgba(8, 18, 30, 0.68)';
+  ctx.fillRect(-31, 4, 62, 18);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 9px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#ffc845';
+  ctx.fillText('BIO-SAMPLE', 0, 13);
+
+  // Outer glass rim & specular glass reflection streak
+  drawRoundRect(ctx, -33, -24, 66, 74, 15);
   ctx.strokeStyle = highlight ? '#39ff6a' : '#7dd3fc';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.8;
   ctx.stroke();
 
-  drawRoundRect(ctx, -16, -42, 32, 16, 4);
-  ctx.fillStyle = '#ffc845';
-  ctx.fill();
+  ctx.strokeStyle = 'rgba(235, 250, 255, 0.45)';
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-22, -14);
+  ctx.lineTo(-22, 34);
+  ctx.stroke();
 
-  const fillH = Math.min(1, count / 5) * 52;
-  if (fillH > 0) {
-    ctx.fillStyle = 'rgba(57, 255, 106, 0.55)';
-    ctx.fillRect(-23, 38 - fillH, 46, fillH);
+  // Glass bottle neck + ridged amber-brass screw cap
+  drawRoundRect(ctx, -20, -34, 40, 12, 4);
+  ctx.fillStyle = 'rgba(120, 195, 240, 0.45)';
+  ctx.fill();
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  const capGrad = ctx.createLinearGradient(-23, -48, 23, -48);
+  capGrad.addColorStop(0, '#b45309');
+  capGrad.addColorStop(0.5, '#fcd34d');
+  capGrad.addColorStop(1, '#92400e');
+  drawRoundRect(ctx, -23, -49, 46, 17, 5);
+  ctx.fillStyle = capGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Cap grip ridges
+  ctx.strokeStyle = 'rgba(69, 26, 3, 0.55)';
+  ctx.lineWidth = 1.5;
+  for (let gx = -14; gx <= 14; gx += 7) {
+    ctx.beginPath();
+    ctx.moveTo(gx, -46);
+    ctx.lineTo(gx, -35);
+    ctx.stroke();
   }
 
+  // Bottom jar status pill
+  drawRoundRect(ctx, -56, 56, 112, 24, 7);
+  ctx.fillStyle = 'rgba(6, 15, 28, 0.90)';
+  ctx.fill();
+  ctx.strokeStyle = highlight ? '#39ff6a' : 'rgba(125, 211, 252, 0.55)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
   ctx.textAlign = 'center';
-  ctx.font = `700 14px ${FONT_DISPLAY}`;
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 13px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#eef6ff';
-  ctx.fillText(`BOTTLE (${count}/5)`, 0, 62);
+  ctx.fillText(`JAR (${count}/5)`, 0, 68);
   ctx.restore();
 }

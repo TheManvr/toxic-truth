@@ -156,6 +156,47 @@ test('shoot fires on Open Hand -> Closed Fist, stabilizes aim on palm center, an
   assert.equal(frame.shootFired, true);
 });
 
+test('aim updates ONLY while hand is open and stays locked while curling/holding a closed fist', () => {
+  const tracker = new GestureTracker({ smoothingFrames: 1, activeMargin: 0 });
+
+  // Open hand aims at (0.3, 0.4)
+  let frame = tracker.update({ hands: [makeHand({ cx: 0.3, cy: 0.4 })], face: null, dt: 0.016 });
+  assert.equal(frame.shootState.aiming, true);
+  assert.equal(frame.shootState.armed, true);
+  assert.ok(Math.abs(frame.aim.x - 0.3) < 1e-6);
+
+  // Transitional half-curled hand drifting to (0.38, 0.46) must NOT drift aim away from (0.3, 0.4)
+  const halfCurled = makeHand({
+    cx: 0.38,
+    cy: 0.46,
+    indexTipOffset: [-0.2, -1.1],
+    middleTipOffset: [0.0, -1.1],
+    ringTipOffset: [0.25, -0.1],
+    pinkyTipOffset: [0.45, 0.1],
+  });
+  frame = tracker.update({ hands: [halfCurled], face: null, dt: 0.016 });
+  assert.equal(frame.shootFired, false);
+  assert.ok(Math.abs(frame.aim.x - 0.3) < 1e-6, 'aim must stay locked during curl transition');
+
+  // Clenching fist at (0.42, 0.48) fires at the locked open-hand aim (0.3, 0.4)!
+  frame = tracker.update({ hands: [makeClosedFist({ cx: 0.42, cy: 0.48 })], face: null, dt: 0.016 });
+  assert.equal(frame.shootFired, true);
+  assert.equal(frame.shootState.clenched, true);
+  assert.ok(Math.abs(frame.aim.x - 0.3) < 1e-6, 'shot must land at locked open-hand aim');
+
+  // Moving closed fist later (after freeze expires) must NOT move aim until hand opens again
+  frame = tracker.update({ hands: [makeClosedFist({ cx: 0.75, cy: 0.65 })], face: null, dt: 0.25 });
+  assert.equal(frame.shootFired, false);
+  assert.equal(frame.shootState.armed, false);
+  assert.ok(Math.abs(frame.aim.x - 0.3) < 1e-6, 'closed fist must not move aim until reopened');
+
+  // Reopening hand at (0.75, 0.65) resumes aiming and re-arms
+  frame = tracker.update({ hands: [makeHand({ cx: 0.75, cy: 0.65 })], face: null, dt: 0.016 });
+  assert.equal(frame.shootState.aiming, true);
+  assert.equal(frame.shootState.armed, true);
+  assert.ok(Math.abs(frame.aim.x - 0.75) < 1e-6);
+});
+
 test('pinch tracks hold duration with forgiving hysteresis and separates roles across 2 hands', () => {
   const tracker = new GestureTracker({ activeMargin: 0 });
   const palmHand = makeHand({ cx: 0.25, cy: 0.5 });

@@ -110,6 +110,11 @@ export function createInputAdapter(config = {}) {
       pointer: pt,
       aim: pt,
       shootFired: justPressed,
+      shootState: {
+        armed: !down,
+        aiming: !down,
+        clenched: down,
+      },
       openPalm: pt,
       secondaryOpenPalm: null,
       relaxedPalm: pt,

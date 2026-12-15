@@ -336,11 +336,13 @@ export class GestureTracker {
       this.secondaryPalmSmoother.reset();
     }
 
-    // 5. Pointer, Palm-Center Aim & Open-Hand -> Closed-Fist Shooting
+    // 5. Pointer, Strict Open-Hand Aim & Closed-Fist Shooting
     const primaryHand = handAnalyses[0] || null;
     let pointer = null;
     let aim = null;
     let shootFired = false;
+    let aimingOpen = false;
+    let fistClenched = false;
 
     if (this.aimFreezeRemaining > 0) {
       this.aimFreezeRemaining = Math.max(0, this.aimFreezeRemaining - safeDt);
@@ -348,21 +350,26 @@ export class GestureTracker {
 
     if (primaryHand) {
       pointer = this.pointerSmoother.push(primaryHand.indexTip);
-      const smoothedPalmAim = this.aimSmoother.push(primaryHand.palmCenter);
+      aimingOpen = primaryHand.open && !primaryHand.fist;
+      fistClenched = primaryHand.fist;
 
-      if (primaryHand.open && !primaryHand.fist) {
+      if (aimingOpen) {
         this.shootArmed = true;
-      } else if (this.shootArmed && primaryHand.fist) {
-        shootFired = true;
-        this.shootArmed = false;
-        this.aimFreezeRemaining = t.aimFreezeSec;
-      }
-
-      if (this.aimFreezeRemaining > 0 && this.lastStableAim) {
-        aim = { ...this.lastStableAim };
+        const smoothedPalmAim = this.aimSmoother.push(primaryHand.palmCenter);
+        if (this.aimFreezeRemaining > 0 && this.lastStableAim) {
+          aim = { ...this.lastStableAim };
+        } else {
+          aim = { ...smoothedPalmAim };
+          this.lastStableAim = { ...smoothedPalmAim };
+        }
       } else {
-        aim = { ...smoothedPalmAim };
-        this.lastStableAim = { ...smoothedPalmAim };
+        if (this.shootArmed && fistClenched) {
+          shootFired = true;
+          this.shootArmed = false;
+          this.aimFreezeRemaining = t.aimFreezeSec;
+        }
+        // Keep aim strictly locked on last open-hand aim while curling or holding a fist (zero drift!)
+        aim = this.lastStableAim ? { ...this.lastStableAim } : { ...primaryHand.palmCenter };
       }
     } else {
       this.pointerSmoother.reset();
@@ -440,6 +447,11 @@ export class GestureTracker {
       pointer,
       aim,
       shootFired,
+      shootState: {
+        armed: this.shootArmed,
+        aiming: aimingOpen,
+        clenched: fistClenched,
+      },
       openPalm,
       secondaryOpenPalm,
       relaxedPalm: primaryHand ? { ...primaryHand.palmCenter } : null,

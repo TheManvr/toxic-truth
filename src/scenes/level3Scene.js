@@ -7,6 +7,8 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
   let logic = null;
   let scrollX = 0;
   let hitFlash = 0;
+  let prevPlayerY = 375;
+  let tiltAngle = 0;
   let winHandled = false;
   let lossHandled = false;
   let time = 0;
@@ -15,6 +17,8 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
     logic = createLevel3State();
     scrollX = 0;
     hitFlash = 0;
+    prevPlayerY = 375;
+    tiltAngle = 0;
     winHandled = false;
     lossHandled = false;
     time = 0;
@@ -67,6 +71,11 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
     }
 
     const after = logic.getSnapshot();
+    const dy = (after.playerY - prevPlayerY) / Math.max(0.016, dt || 0.016);
+    const targetTilt = Math.max(-0.22, Math.min(0.22, dy * 0.00055));
+    tiltAngle += (targetTilt - tiltAngle) * Math.min(1, dt * 10);
+    prevPlayerY = after.playerY;
+
     audio.setMaskBreathing(after.phase === 'playing' && after.maskOn);
 
     if (after.phase === 'won' && !winHandled) {
@@ -88,7 +97,7 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
     const snap = logic.getSnapshot();
 
     ctx.save();
-    // Scrolling valley background
+    // 1. Scrolling valley background
     const bg = assets.getImage('assets/backgrounds/level3_fog_bg.png');
     if (bg) {
       ctx.drawImage(bg, -scrollX, 0, 1280, 720);
@@ -104,38 +113,41 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
       ctx.fillRect(0, 0, 1280, 720);
     }
 
-    // Draw scrolling vertical Toxic Fog Walls (upper & lower columns with safe gap)
+    // 2. Parallax floating toxic spore motes across valley
+    drawValleySpores(ctx, time);
+
+    // 3. Scrolling billowing volumetric Toxic Fog Walls with industrial safe-gap rails
     for (const w of snap.walls) {
       drawToxicWall(ctx, w, time);
     }
 
-    // Draw Art (pale-tan skin, short hair, glasses + gas mask)
+    // 4. Richly illustrated tan-skinned Art runner with glasses & dual-canister gas mask
     if (snap.phase !== 'tutorial') {
       const blink = snap.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0;
       if (!blink) {
-        drawResearcher(ctx, snap.playerX, snap.playerY, snap.maskOn);
+        drawResearcher(ctx, snap.playerX, snap.playerY, snap.maskOn, tiltAngle, time);
       }
     }
 
-    // Subtle gas-mask visor corners when worn
+    // 5. Subtle gas-mask visor corners when worn
     if (snap.maskOn && snap.phase === 'playing') {
-      const visor = ctx.createRadialGradient(640, 360, 330, 640, 360, 760);
+      const visor = ctx.createRadialGradient(640, 360, 340, 640, 360, 770);
       visor.addColorStop(0, 'rgba(0,0,0,0)');
-      visor.addColorStop(1, 'rgba(3, 14, 10, 0.58)');
+      visor.addColorStop(1, 'rgba(3, 14, 10, 0.56)');
       ctx.fillStyle = visor;
       ctx.fillRect(0, 0, 1280, 720);
     }
 
-    // Hit flash
+    // 6. Hit flash
     if (hitFlash > 0) {
       ctx.fillStyle = `rgba(255, 71, 87, ${hitFlash * 0.85})`;
       ctx.fillRect(0, 0, 1280, 720);
     }
 
-    // Gas-mask warning prompt overlay (5s countdown)
+    // 7. Gas-mask warning prompt overlay (5s countdown)
     if (snap.phase === 'mask_warning') {
       drawRoundRect(ctx, 220, 210, 840, 265, 20);
-      ctx.fillStyle = 'rgba(26, 12, 16, 0.92)';
+      ctx.fillStyle = 'rgba(26, 12, 16, 0.94)';
       ctx.fill();
       ctx.strokeStyle = '#ff4757';
       ctx.lineWidth = 3;
@@ -241,74 +253,169 @@ export function createLevel3Scene({ audio, gameState, vocabCard, assets }) {
   return { enter, update, draw, getButtons, needsFace };
 }
 
-function drawResearcher(ctx, x, y, maskOn) {
+function drawValleySpores(ctx, time) {
+  ctx.save();
+  for (let i = 0; i < 18; i++) {
+    const sx = 1280 - (((i * 97 + time * (65 + (i % 4) * 28)) % 1340) - 30);
+    const sy = 100 + ((i * 67) % 580) + Math.sin(time * 2.2 + i) * 16;
+    const r = 2 + (i % 3) * 1.4;
+    ctx.fillStyle = `rgba(120, 255, 148, ${0.22 + Math.sin(time * 4 + i) * 0.14})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawResearcher(ctx, x, y, maskOn, tilt, time) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.rotate(tilt);
 
-  // Subtle highlight halo for high visibility against dark toxic valley
-  const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 48);
-  halo.addColorStop(0, 'rgba(125, 211, 252, 0.32)');
-  halo.addColorStop(1, 'rgba(125, 211, 252, 0)');
+  // Clean visibility halo against dark toxic valley
+  const halo = ctx.createRadialGradient(0, -2, 8, 0, -2, 58);
+  halo.addColorStop(0, maskOn ? 'rgba(57, 255, 106, 0.28)' : 'rgba(125, 211, 252, 0.34)');
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, 0, 48, 0, Math.PI * 2);
+  ctx.arc(0, -2, 58, 0, Math.PI * 2);
   ctx.fill();
 
-  // Field researcher jacket
-  ctx.fillStyle = '#24455d';
-  drawRoundRect(ctx, -20, 8, 40, 28, 10);
+  // Tan field backpack behind Art's shoulders
+  drawRoundRect(ctx, -32, 4, 20, 32, 7);
+  ctx.fillStyle = '#5c4631';
   ctx.fill();
-  ctx.strokeStyle = '#608fb0';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#24180d';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Head — rounder youthful warm-tan face (หน้ากลมขึ้น ผิวแทนขึ้น)
-  ctx.fillStyle = '#b07a4c';
-  ctx.beginPath();
-  ctx.ellipse(0, -10, 22.5, 20.5, 0, 0, Math.PI * 2);
+  // Olive field researcher jacket with collar & zipper
+  const jacketGrad = ctx.createLinearGradient(-22, 6, 22, 42);
+  jacketGrad.addColorStop(0, '#4f6246');
+  jacketGrad.addColorStop(1, '#263324');
+  drawRoundRect(ctx, -21, 7, 42, 33, 11);
+  ctx.fillStyle = jacketGrad;
   ctx.fill();
-  ctx.strokeStyle = '#7d502d';
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#182217';
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Short dark hair (ผมสั้น)
-  ctx.fillStyle = '#151c26';
+  // Backpack straps & front jacket zipper
+  ctx.strokeStyle = '#7a5d41';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.ellipse(0, -16, 22.5, 16, 0, Math.PI * 1.04, -0.04);
-  ctx.lineTo(20, -14);
-  ctx.lineTo(13, -20);
-  ctx.lineTo(0, -18);
-  ctx.lineTo(-14, -20);
-  ctx.lineTo(-21, -13);
+  ctx.moveTo(-12, 9); ctx.lineTo(-14, 38);
+  ctx.moveTo(12, 9); ctx.lineTo(14, 38);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(200, 220, 195, 0.45)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 12); ctx.lineTo(0, 39);
+  ctx.stroke();
+
+  // Neck
+  ctx.fillStyle = '#996439';
+  ctx.fillRect(-7, 2, 14, 10);
+
+  // Round youthful warm-tan face with soft 3D cheek shading
+  const faceGrad = ctx.createRadialGradient(-4, -14, 4, 0, -10, 24);
+  faceGrad.addColorStop(0, '#c89262');
+  faceGrad.addColorStop(0.7, '#b0794b');
+  faceGrad.addColorStop(1, '#85532c');
+  ctx.fillStyle = faceGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 23, 21, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3b220f';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Ear on left
+  ctx.fillStyle = '#a46f43';
+  ctx.beginPath();
+  ctx.ellipse(-22, -10, 4.5, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Detailed short black hair with tousled fringe strands
+  ctx.fillStyle = '#121822';
+  ctx.beginPath();
+  ctx.ellipse(0, -17, 24, 16, 0, Math.PI * 1.03, -0.03);
+  ctx.lineTo(22, -14);
+  ctx.lineTo(15, -21);
+  ctx.lineTo(8, -16);
+  ctx.lineTo(1, -21);
+  ctx.lineTo(-7, -15);
+  ctx.lineTo(-15, -20);
+  ctx.lineTo(-22, -12);
   ctx.closePath();
   ctx.fill();
-
-  // Eyeglasses (ใส่แว่น)
-  ctx.strokeStyle = '#111827';
-  ctx.fillStyle = 'rgba(205, 238, 255, 0.35)';
-  ctx.lineWidth = 2.2;
-  ctx.fillRect(-13, -15, 11, 8);
-  ctx.strokeRect(-13, -15, 11, 8);
-  ctx.fillRect(2, -15, 11, 8);
-  ctx.strokeRect(2, -15, 11, 8);
+  ctx.strokeStyle = '#36485e';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(-2, -11);
-  ctx.lineTo(2, -11);
+  ctx.arc(-4, -24, 12, Math.PI * 1.15, Math.PI * 1.78);
   ctx.stroke();
 
+  // Crisp rectangular eyeglasses with reflective sky-blue glass sheen
+  ctx.fillStyle = 'rgba(210, 242, 255, 0.42)';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.4;
+  drawRoundRect(ctx, -14, -16, 12, 9, 2);
+  ctx.fill();
+  ctx.stroke();
+  drawRoundRect(ctx, 2, -16, 12, 9, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-2, -12);
+  ctx.lineTo(2, -12);
+  ctx.stroke();
+
+  // Eyes behind glasses
+  ctx.fillStyle = '#111827';
+  ctx.beginPath();
+  ctx.arc(-8, -11.5, 2, 0, Math.PI * 2);
+  ctx.arc(8, -11.5, 2, 0, Math.PI * 2);
+  ctx.fill();
+
   if (maskOn) {
-    // Lower-face tactical respirator mask worn below/around glasses
-    ctx.fillStyle = '#192633';
-    drawRoundRect(ctx, -14, -4, 28, 16, 6);
+    // Detailed tactical dual-canister respirator gas mask
+    const maskGrad = ctx.createLinearGradient(0, -6, 0, 14);
+    maskGrad.addColorStop(0, '#2a3b4c');
+    maskGrad.addColorStop(1, '#101922');
+    drawRoundRect(ctx, -15, -5, 30, 18, 7);
+    ctx.fillStyle = maskGrad;
     ctx.fill();
     ctx.strokeStyle = '#39ff6a';
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    // Side filter canister
-    ctx.fillStyle = '#ffc845';
+    // Central exhale valve grille + green O2 OK LED
+    ctx.fillStyle = '#0a1219';
     ctx.beginPath();
-    ctx.arc(14, 5, 7, 0, Math.PI * 2);
+    ctx.arc(0, 4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#39ff6a';
+    ctx.beginPath();
+    ctx.arc(0, 4, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin side filter canisters with amber trim
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#1f2d3a';
+      ctx.beginPath();
+      ctx.arc(side * 16, 5, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffc845';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Gentle animated exhaled breath mist puff
+    const puffCycle = (time * 1.4) % 1;
+    ctx.fillStyle = `rgba(210, 255, 232, ${(1 - puffCycle) * 0.42})`;
+    ctx.beginPath();
+    ctx.arc(16 + puffCycle * 28, 4 - puffCycle * 8, 4 + puffCycle * 9, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -316,53 +423,86 @@ function drawResearcher(ctx, x, y, maskOn) {
 
 function drawToxicWall(ctx, w, time) {
   const left = w.x - w.width * 0.5;
-  const topHeight = Math.max(0, w.gapTop - 76);
+  const topHeight = Math.max(0, w.gapTop - 82);
   const bottomHeight = Math.max(0, 720 - w.gapBottom);
 
   ctx.save();
-  // Draw upper & lower solid toxic fog wall segments
   const segments = [
-    { y: 76, h: topHeight, edgeY: w.gapTop, isTop: true },
+    { y: 82, h: topHeight, edgeY: w.gapTop, isTop: true },
     { y: w.gapBottom, h: bottomHeight, edgeY: w.gapBottom, isTop: false },
   ];
 
   for (const seg of segments) {
     if (seg.h <= 0) continue;
 
-    // Dense toxic wall core
-    const wallGrad = ctx.createLinearGradient(left, 0, left + w.width, 0);
-    wallGrad.addColorStop(0, 'rgba(18, 92, 46, 0.78)');
-    wallGrad.addColorStop(0.5, 'rgba(46, 224, 96, 0.92)');
-    wallGrad.addColorStop(1, 'rgba(16, 86, 42, 0.78)');
+    // 1. Dense volumetric toxic chemical wall core
+    const wallGrad = ctx.createLinearGradient(left - 10, 0, left + w.width + 10, 0);
+    wallGrad.addColorStop(0, 'rgba(10, 58, 28, 0.72)');
+    wallGrad.addColorStop(0.3, 'rgba(26, 152, 68, 0.90)');
+    wallGrad.addColorStop(0.55, 'rgba(57, 240, 106, 0.94)');
+    wallGrad.addColorStop(0.85, 'rgba(20, 118, 52, 0.88)');
+    wallGrad.addColorStop(1, 'rgba(10, 58, 28, 0.72)');
     ctx.fillStyle = wallGrad;
     ctx.fillRect(left, seg.y, w.width, seg.h);
 
-    // Subtle vertical swirling fog bands inside wall
-    ctx.fillStyle = 'rgba(120, 255, 152, 0.28)';
-    for (let py = seg.y + 18; py < seg.y + seg.h - 14; py += 44) {
-      const wobble = Math.sin(time * 3.5 + py * 0.05 + w.id) * 8;
+    // 2. Layered billowing toxic cloud puffs along both edges of the column
+    for (let py = seg.y + 18; py < seg.y + seg.h - 14; py += 36) {
+      const sway = Math.sin(time * 3.8 + py * 0.06 + w.id) * 10;
+      const puffR = 24 + Math.cos(time * 2.5 + py * 0.04) * 5;
+
+      // Dark outer toxic plume
+      ctx.fillStyle = 'rgba(14, 92, 42, 0.58)';
       ctx.beginPath();
-      ctx.ellipse(w.x + wobble, py, w.width * 0.52, 22, 0, 0, Math.PI * 2);
+      ctx.arc(left + 4 + sway * 0.5, py, puffR, 0, Math.PI * 2);
+      ctx.arc(left + w.width - 4 - sway * 0.5, py + 12, puffR * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bright glowing inner chemical core bubble
+      ctx.fillStyle = 'rgba(145, 255, 168, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(w.x + sway * 0.65, py, w.width * 0.36, 16, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Glowing neon rim framing the safe gap edge
-    ctx.fillStyle = '#5bff88';
-    ctx.shadowColor = '#39ff6a';
-    ctx.shadowBlur = 16;
-    ctx.fillRect(left - 4, seg.isTop ? seg.edgeY - 10 : seg.edgeY, w.width + 8, 10);
-    ctx.shadowBlur = 0;
+    // 3. Industrial black-and-lime hazard warning bar framing the exact gap boundary
+    const railY = seg.isTop ? seg.edgeY - 14 : seg.edgeY;
+    ctx.save();
+    drawRoundRect(ctx, left - 6, railY, w.width + 12, 14, 4);
+    ctx.clip();
+    ctx.fillStyle = '#0e1d15';
+    ctx.fillRect(left - 6, railY, w.width + 12, 14);
+    ctx.fillStyle = '#4bff82';
+    for (let sx = left - 18; sx < left + w.width + 24; sx += 22) {
+      ctx.beginPath();
+      ctx.moveTo(sx, railY + 14);
+      ctx.lineTo(sx + 10, railY);
+      ctx.lineTo(sx + 20, railY);
+      ctx.lineTo(sx + 10, railY + 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
 
-    // Outer hazard borders
-    ctx.strokeStyle = 'rgba(168, 255, 192, 0.65)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(left, seg.y, w.width, seg.h);
+    drawRoundRect(ctx, left - 6, railY, w.width + 12, 14, 4);
+    ctx.strokeStyle = '#9cffb8';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
 
-  // Clear glowing SAFE GAP directional marker inside the opening
+  // 4. Clean glowing airflow lines + directional SAFE GAP cue inside the safe tunnel
   const gapMidY = (w.gapTop + w.gapBottom) * 0.5;
   const arrowAlpha = 0.45 + Math.sin(time * 6 + w.id) * 0.25;
-  ctx.fillStyle = `rgba(140, 255, 180, ${arrowAlpha})`;
+
+  ctx.strokeStyle = `rgba(120, 255, 180, ${arrowAlpha * 0.45})`;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([12, 10]);
+  ctx.beginPath();
+  ctx.moveTo(w.x - 42, gapMidY - 34); ctx.lineTo(w.x + 42, gapMidY - 34);
+  ctx.moveTo(w.x - 42, gapMidY + 34); ctx.lineTo(w.x + 42, gapMidY + 34);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = `rgba(155, 255, 192, ${arrowAlpha + 0.15})`;
   ctx.font = `700 13px ${FONT_DISPLAY}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
