@@ -6,12 +6,14 @@ import { drawTutorialModal } from './level1Scene.js';
 export function createLevel5Scene({ audio, gameState, vocabCard, assets }) {
   let logic = null;
   let winDelay = -1;
+  let winHandled = false;
   let lossHandled = false;
   let time = 0;
 
   function enter() {
     logic = createLevel5State();
     winDelay = -1;
+    winHandled = false;
     lossHandled = false;
     time = 0;
     audio.setMaskBreathing(false);
@@ -47,9 +49,13 @@ export function createLevel5Scene({ audio, gameState, vocabCard, assets }) {
 
     if (winDelay >= 0) {
       winDelay -= dt;
-      if (winDelay <= 0) {
+      if (winDelay <= 0 && !winHandled) {
         winDelay = -1;
-        gameState.finishLevel(5);
+        winHandled = true;
+        const entries = gameState.vocab.unlockLevel(5);
+        vocabCard.showDeck(entries, () => {
+          gameState.finishLevel(5);
+        });
       }
       return;
     }
@@ -64,8 +70,8 @@ export function createLevel5Scene({ audio, gameState, vocabCard, assets }) {
     }
 
     const after = logic.getSnapshot();
-    if (after.phase === 'won' && winDelay < 0) {
-      winDelay = 2.0;
+    if (after.phase === 'won' && !winHandled && winDelay < 0) {
+      winDelay = 1.4;
     } else if (after.phase === 'lost' && !lossHandled) {
       lossHandled = true;
       gameState.failLevel(after.failReason);
@@ -92,13 +98,7 @@ export function createLevel5Scene({ audio, gameState, vocabCard, assets }) {
       ctx.fillRect(0, 0, 1280, 720);
     }
 
-    // Ground platform & shelter blueprint pad
-    ctx.fillStyle = 'rgba(8, 18, 28, 0.72)';
-    ctx.beginPath();
-    ctx.ellipse(640, 465, 300, 44, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Draw shelter structure & blueprint slots
+    // Forest clearing earth pad & detailed bushcraft A-frame survival tent
     drawShelterBlueprint(ctx, snap.slots, snap.buildStep, time);
 
     // Draw unplaced ground materials (and currently dragged material on top)
@@ -178,107 +178,380 @@ function expectedKindForStep(step, slots) {
   return next ? next.kind : null;
 }
 
+function drawWoodPole(ctx, x1, y1, x2, y2, thickness, barkDark, barkLight) {
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const len = Math.hypot(x2 - x1, y2 - y1);
+
+  ctx.save();
+  ctx.translate(x1, y1);
+  ctx.rotate(ang);
+
+  const grad = ctx.createLinearGradient(0, -thickness / 2, 0, thickness / 2);
+  grad.addColorStop(0, barkLight);
+  grad.addColorStop(0.45, barkDark);
+  grad.addColorStop(1, '#261408');
+
+  drawRoundRect(ctx, -4, -thickness / 2, len + 8, thickness, thickness * 0.45);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = '#190c04';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Organic wood bark grain lines & knot
+  ctx.strokeStyle = 'rgba(255, 214, 165, 0.22)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(14, -thickness * 0.22);
+  ctx.lineTo(len * 0.48, -thickness * 0.16);
+  ctx.moveTo(len * 0.35, thickness * 0.15);
+  ctx.lineTo(len * 0.85, thickness * 0.2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#2d1609';
+  ctx.beginPath();
+  ctx.ellipse(len * 0.56, 0, 7, 3, 0.12, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawLeafRoofSlope(ctx, isLeft) {
+  const dir = isLeft ? -1 : 1;
+  // Build 4 overlapping shingled bushcraft palm-frond rows from bottom to apex
+  const rows = [
+    { t: 0.92, spread: 1.04, fill: '#124e2b', rim: '#238249' },
+    { t: 0.68, spread: 0.96, fill: '#176236', rim: '#2ea05b' },
+    { t: 0.44, spread: 0.86, fill: '#1e7a43', rim: '#42bf72' },
+    { t: 0.20, spread: 0.72, fill: '#258f50', rim: '#6ee79c' },
+  ];
+
+  const apexX = 640 + dir * 2;
+  const apexY = 212;
+  const baseX = 640 + dir * 218;
+  const baseY = 468;
+  const backShiftX = dir * 24;
+  const backShiftY = -6;
+
+  ctx.save();
+  // Solid dark waterproof leaf-thatch under-layer so no gaps show through
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY);
+  ctx.lineTo(apexX + backShiftX * 0.5, apexY + backShiftY * 0.55);
+  ctx.lineTo(baseX + backShiftX, baseY + backShiftY);
+  ctx.lineTo(baseX, baseY + 6);
+  ctx.lineTo(640 + dir * 92, baseY - 12);
+  ctx.lineTo(apexX + dir * 4, apexY + 56);
+  ctx.closePath();
+  ctx.fillStyle = '#0c351d';
+  ctx.fill();
+  ctx.strokeStyle = '#071f11';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Layered overlapping tropical palm fronds with central ribs & moonlight sheen
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    const startX = apexX + (baseX - apexX) * Math.max(0, row.t - 0.30);
+    const startY = apexY + (baseY - apexY) * Math.max(0, row.t - 0.30);
+    const endX = apexX + (baseX - apexX) * row.t;
+    const endY = apexY + (baseY - apexY) * row.t;
+
+    const fronds = 4;
+    for (let f = 0; f < fronds; f++) {
+      const frac = f / (fronds - 1);
+      const fx = startX + backShiftX * frac * 0.92;
+      const fy = startY + backShiftY * frac * 0.85;
+      const tipX = endX + dir * (12 + f * 7) + backShiftX * frac * 0.85;
+      const tipY = endY + 14 + backShiftY * frac * 0.72;
+      const midX = (fx + tipX) * 0.5 - dir * 16;
+      const midY = (fy + tipY) * 0.5 + 10;
+
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(midX + dir * 24, midY - 18, tipX, tipY);
+      ctx.quadraticCurveTo(midX - dir * 16, midY + 16, fx, fy);
+      ctx.closePath();
+
+      const frondGrad = ctx.createLinearGradient(fx, fy, tipX, tipY);
+      frondGrad.addColorStop(0, row.rim);
+      frondGrad.addColorStop(1, row.fill);
+      ctx.fillStyle = frondGrad;
+      ctx.fill();
+      ctx.strokeStyle = '#092816';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Leaf midrib vein
+      ctx.strokeStyle = 'rgba(134, 239, 172, 0.42)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.quadraticCurveTo(midX + dir * 3, midY - 2, tipX, tipY);
+      ctx.stroke();
+    }
+  }
+
+  // Front doorway roof edge trim (crisp moonlight-lit frond edge framing entrance)
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY);
+  ctx.quadraticCurveTo(640 + dir * 88, 326, 640 + dir * 140, 462);
+  ctx.strokeStyle = 'rgba(134, 239, 172, 0.52)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawShelterBlueprint(ctx, slots, buildStep, time) {
   const pulse = 0.65 + Math.sin(time * 5) * 0.35;
 
-  // Draw placed structures cleanly in layered order: frame -> roof -> tie
   const leftPole = slots.find((s) => s.id === 'frame_left');
   const rightPole = slots.find((s) => s.id === 'frame_right');
   const beam = slots.find((s) => s.id === 'frame_beam');
   const roofL = slots.find((s) => s.id === 'roof_left');
   const roofR = slots.find((s) => s.id === 'roof_right');
   const tie = slots.find((s) => s.id === 'tie_knot');
+  const isComplete = Boolean(tie?.filled);
 
   ctx.save();
-  // Placed wooden poles
-  ctx.lineCap = 'round';
-  if (leftPole?.filled) {
-    ctx.strokeStyle = '#7c4a21';
-    ctx.lineWidth = 22;
+
+  // 1. Forest clearing mossy ground pad & ambient shadow
+  const groundGrad = ctx.createRadialGradient(640, 468, 40, 640, 468, 320);
+  groundGrad.addColorStop(0, 'rgba(14, 34, 28, 0.88)');
+  groundGrad.addColorStop(0.65, 'rgba(9, 21, 26, 0.72)');
+  groundGrad.addColorStop(1, 'rgba(6, 14, 20, 0)');
+  ctx.fillStyle = groundGrad;
+  ctx.beginPath();
+  ctx.ellipse(640, 468, 320, 56, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle decorative ground moss tufts & stones at tent corners
+  ctx.fillStyle = 'rgba(34, 96, 58, 0.55)';
+  for (const [mx, my, mr] of [
+    [418, 466, 22],
+    [862, 466, 22],
+    [486, 486, 15],
+    [794, 486, 15],
+  ]) {
     ctx.beginPath();
-    ctx.moveTo(455, 455);
-    ctx.lineTo(625, 225);
+    ctx.ellipse(mx, my, mr, mr * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2. Faint architectural ghost silhouette of the A-frame tent while still building
+  if (!isComplete) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(434, 466);
+    ctx.lineTo(640, 208);
+    ctx.lineTo(846, 466);
+    ctx.moveTo(516, 466);
+    ctx.lineTo(640, 258);
+    ctx.lineTo(764, 466);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // 3. Rear depth tent shadow & cozy dark interior (when at least one roof side is placed)
+  if (roofL?.filled || roofR?.filled) {
+    // Ground interior dark base
+    ctx.beginPath();
+    ctx.moveTo(640, 216);
+    ctx.lineTo(492, 466);
+    ctx.lineTo(788, 466);
+    ctx.closePath();
+    const intGrad = ctx.createLinearGradient(640, 220, 640, 466);
+    intGrad.addColorStop(0, '#070f17');
+    intGrad.addColorStop(0.65, '#0e1d26');
+    intGrad.addColorStop(1, isComplete ? '#2c2214' : '#112228');
+    ctx.fillStyle = intGrad;
+    ctx.fill();
+
+    // Woven dried-leaf sleeping mat inside the shelter doorway
+    ctx.fillStyle = '#4a3a22';
+    ctx.strokeStyle = '#755c34';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(576, 456);
+    ctx.lineTo(704, 456);
+    ctx.lineTo(726, 474);
+    ctx.lineTo(554, 474);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // 4. Warm flickering camp-lantern glow inside the completed tent!
+  if (isComplete) {
+    const flicker = 0.88 + Math.sin(time * 11) * 0.08 + Math.cos(time * 7) * 0.04;
+    const warmGlow = ctx.createRadialGradient(640, 412, 12, 640, 412, 185);
+    warmGlow.addColorStop(0, `rgba(255, 212, 102, ${0.78 * flicker})`);
+    warmGlow.addColorStop(0.45, `rgba(255, 160, 48, ${0.34 * flicker})`);
+    warmGlow.addColorStop(1, 'rgba(255, 140, 30, 0)');
+    ctx.fillStyle = warmGlow;
+    ctx.beginPath();
+    ctx.arc(640, 412, 185, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hanging survival lantern inside the tent apex
+    ctx.strokeStyle = '#a38246';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(640, 268);
+    ctx.lineTo(640, 326);
+    ctx.stroke();
+
+    drawRoundRect(ctx, 628, 326, 24, 30, 7);
+    ctx.fillStyle = `rgba(255, 232, 148, ${0.95 * flicker})`;
+    ctx.shadowColor = '#ffb703';
+    ctx.shadowBlur = 22;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#3d2b14';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  // 5. Stage 1 — Rear & Front Bark-Textured A-Frame Timber Poles
+  if (leftPole?.filled) {
+    // Rear perspective depth pole
+    drawWoodPole(ctx, 474, 438, 648, 198, 12, '#4a2a14', '#6b3f20');
+    // Main front left timber pole
+    drawWoodPole(ctx, 434, 466, 650, 196, 18, '#7c4820', '#b5743e');
   }
   if (rightPole?.filled) {
-    ctx.strokeStyle = '#7c4a21';
-    ctx.lineWidth = 22;
-    ctx.beginPath();
-    ctx.moveTo(825, 455);
-    ctx.lineTo(655, 225);
-    ctx.stroke();
+    // Rear perspective depth pole
+    drawWoodPole(ctx, 806, 438, 632, 198, 12, '#4a2a14', '#6b3f20');
+    // Main front right timber pole
+    drawWoodPole(ctx, 846, 466, 630, 196, 18, '#7c4820', '#b5743e');
   }
   if (beam?.filled) {
-    ctx.strokeStyle = '#9a602d';
-    ctx.lineWidth = 16;
-    ctx.beginPath();
-    ctx.moveTo(515, 245);
-    ctx.lineTo(765, 245);
-    ctx.stroke();
+    // Top crossbeam + lower side purlin branches supporting the future leaf canopy
+    drawWoodPole(ctx, 514, 246, 766, 246, 14, '#8b5426', '#c9884c');
+    drawWoodPole(ctx, 470, 344, 578, 344, 10, '#6b3e1b', '#9a602d');
+    drawWoodPole(ctx, 702, 344, 810, 344, 10, '#6b3e1b', '#9a602d');
   }
 
-  // Placed leaf roof layers
+  // 6. Stage 2 — Layered Overlapping Palm-Frond Bushcraft Roof
   if (roofL?.filled) {
-    ctx.fillStyle = '#1d7a42';
-    ctx.strokeStyle = '#39ff6a';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(635, 232);
-    ctx.lineTo(445, 425);
-    ctx.lineTo(540, 445);
-    ctx.lineTo(640, 290);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    drawLeafRoofSlope(ctx, true);
   }
   if (roofR?.filled) {
-    ctx.fillStyle = '#1d7a42';
-    ctx.strokeStyle = '#39ff6a';
+    drawLeafRoofSlope(ctx, false);
+  }
+
+  // Re-draw front A-frame entrance timber accents cleanly over roof inner edges for crisp depth
+  if (leftPole?.filled && (roofL?.filled || roofR?.filled)) {
+    drawWoodPole(ctx, 488, 468, 646, 204, 13, '#6e3e1a', '#a96b38');
+  }
+  if (rightPole?.filled && (roofL?.filled || roofR?.filled)) {
+    drawWoodPole(ctx, 792, 468, 634, 204, 13, '#6e3e1a', '#a96b38');
+  }
+
+  // 7. Stage 3 — Braided Hemp Rope Apex Lashing + Staked Guy-Lines
+  if (isComplete) {
+    // Taut guy-lines anchored to wooden tent pegs on left & right
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.85)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(645, 232);
-    ctx.lineTo(835, 425);
-    ctx.lineTo(740, 445);
-    ctx.lineTo(640, 290);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(626, 214);
+    ctx.lineTo(392, 468);
+    ctx.moveTo(654, 214);
+    ctx.lineTo(888, 468);
     ctx.stroke();
+
+    // Wooden ground stakes on both sides
+    for (const [px, ang] of [
+      [392, -0.35],
+      [888, 0.35],
+    ]) {
+      ctx.save();
+      ctx.translate(px, 468);
+      ctx.rotate(ang);
+      drawRoundRect(ctx, -4, -18, 8, 24, 3);
+      ctx.fillStyle = '#8b5426';
+      ctx.fill();
+      ctx.strokeStyle = '#241206';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Braided criss-cross hemp rope lashing around the A-frame apex
+    ctx.save();
+    ctx.translate(640, 216);
+    for (let i = -2; i <= 2; i++) {
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-22, i * 4 - 8);
+      ctx.lineTo(22, i * 4 + 10);
+      ctx.moveTo(22, i * 4 - 8);
+      ctx.lineTo(-22, i * 4 + 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-20, i * 4 - 8);
+      ctx.lineTo(20, i * 4 + 10);
+      ctx.moveTo(20, i * 4 - 8);
+      ctx.lineTo(-20, i * 4 + 10);
+      ctx.stroke();
+    }
+    // Hanging knotted rope tails
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-6, 16);
+    ctx.quadraticCurveTo(-14, 34, -8, 46);
+    ctx.moveTo(6, 16);
+    ctx.quadraticCurveTo(14, 32, 10, 44);
+    ctx.stroke();
+    ctx.restore();
+
+    // Cozy warm floating dust/firefly motes around finished tent
+    for (let i = 0; i < 7; i++) {
+      const fx = 550 + i * 30 + Math.sin(time * 2 + i) * 14;
+      const fy = 365 + Math.cos(time * 2.4 + i * 1.3) * 24;
+      ctx.fillStyle = `rgba(255, 224, 120, ${0.45 + Math.sin(time * 5 + i) * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Placed rope knot at apex
-  if (tie?.filled) {
-    ctx.strokeStyle = '#ffc845';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(640, 232, 22, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(618, 225); ctx.lineTo(662, 242);
-    ctx.moveTo(662, 225); ctx.lineTo(618, 242);
-    ctx.stroke();
-  }
-
-  // Draw active unfilled blueprint slots as glowing dashed targets
+  // 8. Draw active unfilled blueprint slots as glowing dashed targets
   for (const sl of slots) {
     if (sl.filled) continue;
     const isActive = sl.step === buildStep;
     ctx.save();
     ctx.translate(sl.x, sl.y);
     ctx.strokeStyle = isActive ? `rgba(255, 200, 69, ${pulse})` : 'rgba(140, 178, 217, 0.22)';
-    ctx.fillStyle = isActive ? 'rgba(255, 200, 69, 0.14)' : 'rgba(12, 24, 42, 0.25)';
-    ctx.lineWidth = isActive ? 3 : 1.5;
+    ctx.fillStyle = isActive ? 'rgba(255, 200, 69, 0.16)' : 'rgba(12, 24, 42, 0.25)';
+    ctx.lineWidth = isActive ? 3.2 : 1.5;
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
-    ctx.arc(0, 0, isActive ? 46 : 34, 0, Math.PI * 2);
+    ctx.arc(0, 0, isActive ? 46 : 32, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.setLineDash([]);
 
     if (isActive) {
-      ctx.font = `700 14px ${FONT_DISPLAY}`;
+      drawRoundRect(ctx, -58, -14, 116, 28, 8);
+      ctx.fillStyle = 'rgba(8, 18, 32, 0.90)';
+      ctx.fill();
+      ctx.font = `700 13px ${FONT_DISPLAY}`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffc845';
-      ctx.fillText(sl.label, 0, 5);
+      ctx.fillText(sl.label, 0, 0);
     }
     ctx.restore();
   }
@@ -291,53 +564,89 @@ function drawMaterial(ctx, item, dragging, highlighted) {
   if (!dragging && !highlighted) ctx.globalAlpha = 0.45;
   if (dragging) ctx.scale(1.15, 1.15);
 
-  drawRoundRect(ctx, -64, -36, 128, 72, 14);
-  ctx.fillStyle = dragging ? 'rgba(28, 58, 44, 0.96)' : 'rgba(11, 24, 42, 0.94)';
+  drawRoundRect(ctx, -66, -38, 132, 76, 14);
+  ctx.fillStyle = dragging ? 'rgba(24, 56, 40, 0.96)' : 'rgba(10, 22, 38, 0.94)';
   ctx.fill();
   ctx.strokeStyle = dragging ? '#39ff6a' : highlighted ? '#ffc845' : '#325a85';
   ctx.lineWidth = dragging || highlighted ? 3 : 1.8;
   ctx.stroke();
 
   if (highlighted && !dragging) {
-    drawRoundRect(ctx, -30, -52, 60, 20, 6);
+    drawRoundRect(ctx, -30, -54, 60, 20, 6);
     ctx.fillStyle = '#ffc845';
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `700 11px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#07111f';
-    ctx.fillText('GRAB', 0, -42);
+    ctx.fillText('GRAB', 0, -44);
   }
 
-  // Material icon
+  // Detailed illustrated material icons
   if (item.kind === 'large_branch' || item.kind === 'small_branch') {
-    ctx.strokeStyle = item.kind === 'large_branch' ? '#8c5324' : '#b3743b';
-    ctx.lineWidth = item.kind === 'large_branch' ? 12 : 8;
-    ctx.lineCap = 'round';
+    const thick = item.kind === 'large_branch' ? 12 : 8;
+    drawWoodPole(ctx, -40, 2, 38, -12, thick, '#7c4820', '#c07e44');
+    // Small side twig + tiny forest leaf
+    ctx.strokeStyle = '#8c5324';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-40, 4);
-    ctx.lineTo(40, -10);
+    ctx.moveTo(6, -6);
+    ctx.lineTo(18, -20);
     ctx.stroke();
-  } else if (item.kind === 'leaf') {
-    ctx.fillStyle = '#22c55e';
+    ctx.fillStyle = '#4ade80';
     ctx.beginPath();
-    ctx.ellipse(-10, -4, 24, 12, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(12, -2, 22, 11, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(22, -22, 7, 3.5, -0.5, 0, Math.PI * 2);
     ctx.fill();
+  } else if (item.kind === 'leaf') {
+    // Stacked lush tropical palm-leaf bundle with veins
+    for (const [ox, oy, rot, col] of [
+      [-14, -4, -0.42, '#166534'],
+      [14, -2, 0.42, '#15803d'],
+      [0, -10, 0.02, '#22c55e'],
+    ]) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(rot);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#092816';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#86efac';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-20, 0);
+      ctx.lineTo(20, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
   } else if (item.kind === 'rope') {
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 6;
+    // Braided golden hemp-rope coil
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 9;
     ctx.beginPath();
-    ctx.ellipse(0, -4, 24, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -6, 25, 14, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([7, 4]);
     ctx.beginPath();
-    ctx.ellipse(0, -4, 12, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -6, 25, 14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(0, -6, 13, 7, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.font = `700 13px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#eef6ff';
-  ctx.fillText(item.label, 0, 24);
+  ctx.fillText(item.label, 0, 27);
   ctx.restore();
 }

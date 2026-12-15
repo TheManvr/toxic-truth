@@ -128,3 +128,27 @@ test('createVocabStore deduplicates unlocks, generates 5 unique 4-choice quiz qu
   store.reset();
   assert.equal(store.getUnlocked().length, 0);
 });
+
+test('every playable level has 5 vocabulary words with Thai translations and triggers vocabCard.showDeck', async () => {
+  const list = JSON.parse(await fs.readFile('data/vocab.json', 'utf8'));
+  const groups = [
+    list.filter((e) => e.level === 1),
+    list.filter((e) => e.level === 2 && e.category === 'photo'),
+    list.filter((e) => e.level === 2 && e.category === 'sample'),
+    list.filter((e) => e.level === 3),
+    list.filter((e) => e.level === 4),
+    list.filter((e) => e.level === 5),
+    list.filter((e) => e.level === 'ending'),
+  ];
+  for (const g of groups) {
+    assert.equal(g.length, 5, 'each stage group must contain exactly 5 words');
+    for (const item of g) {
+      assert.ok(/[\u0E00-\u0E7F]/.test(item.thai), `word "${item.word}" must include Thai translation`);
+    }
+  }
+
+  for (const lvl of [1, 2, 3, 4, 5]) {
+    const src = await fs.readFile(`src/scenes/level${lvl}Scene.js`, 'utf8');
+    assert.ok(src.includes('vocabCard.showDeck('), `level${lvl}Scene.js must display 5-word vocabCard.showDeck`);
+  }
+});

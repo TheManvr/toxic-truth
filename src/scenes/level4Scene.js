@@ -9,6 +9,7 @@ export function createLevel4Scene({ audio, gameState, vocabCard, assets }) {
   let basketBounce = 0;
   let popups = [];
   let winDelay = -1;
+  let winHandled = false;
   let lossHandled = false;
   let time = 0;
 
@@ -18,6 +19,7 @@ export function createLevel4Scene({ audio, gameState, vocabCard, assets }) {
     basketBounce = 0;
     popups = [];
     winDelay = -1;
+    winHandled = false;
     lossHandled = false;
     time = 0;
     audio.setMaskBreathing(false);
@@ -77,9 +79,13 @@ export function createLevel4Scene({ audio, gameState, vocabCard, assets }) {
 
     if (winDelay >= 0) {
       winDelay -= dt;
-      if (winDelay <= 0) {
+      if (winDelay <= 0 && !winHandled) {
         winDelay = -1;
-        gameState.finishLevel(4);
+        winHandled = true;
+        const entries = gameState.vocab.unlockLevel(4);
+        vocabCard.showDeck(entries, () => {
+          gameState.finishLevel(4);
+        });
       }
       return;
     }
@@ -88,8 +94,8 @@ export function createLevel4Scene({ audio, gameState, vocabCard, assets }) {
     handleEvents(events);
 
     const after = logic.getSnapshot();
-    if (after.phase === 'won' && winDelay < 0) {
-      winDelay = 1.6;
+    if (after.phase === 'won' && !winHandled && winDelay < 0) {
+      winDelay = 0.85;
     } else if (after.phase === 'lost' && !lossHandled) {
       lossHandled = true;
       gameState.failLevel(after.failReason);

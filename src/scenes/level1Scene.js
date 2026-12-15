@@ -10,12 +10,15 @@ const MUTANT_SPRITES = [
   'assets/sprites/mutant_5.png',
 ];
 
+const LEVEL1_HIT_VOCAB = ['flat_tire', 'crash', 'mutant', 'monster', 'bullet'];
+
 export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
   let logic = null;
   let muzzleFlash = 0;
   let damageFlash = 0;
   let shakeTime = 0;
   let hitSparks = [];
+  let hitsLanded = 0;
   let winHandled = false;
   let lossHandled = false;
   let time = 0;
@@ -26,6 +29,7 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
     damageFlash = 0;
     shakeTime = 0;
     hitSparks = [];
+    hitsLanded = 0;
     winHandled = false;
     lossHandled = false;
     time = 0;
@@ -80,6 +84,12 @@ export function createLevel1Scene({ audio, gameState, vocabCard, assets }) {
         shakeTime = 0.35;
       } else if (ev.type === 'HIT_MUTANT') {
         shakeTime = 0.15;
+        const vid = LEVEL1_HIT_VOCAB[hitsLanded];
+        hitsLanded += 1;
+        if (vid) {
+          const entry = gameState.vocab.unlock(vid);
+          if (entry) vocabCard.showToast(entry);
+        }
         for (let i = 0; i < 14; i++) {
           const ang = (Math.PI * 2 * i) / 14;
           const spd = 120 + Math.random() * 180;

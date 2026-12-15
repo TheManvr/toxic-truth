@@ -6,7 +6,10 @@ import { drawTutorialModal } from './level1Scene.js';
 export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   let logic = null;
   let flashAlpha = 0;
+  let photoDeckDelay = -1;
+  let photoDeckShown = false;
   let winDelay = -1;
+  let winHandled = false;
   let time = 0;
 
   const maskCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -19,7 +22,10 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
   function enter() {
     logic = createLevel2State();
     flashAlpha = 0;
+    photoDeckDelay = -1;
+    photoDeckShown = false;
     winDelay = -1;
+    winHandled = false;
     time = 0;
     audio.setMaskBreathing(false);
     audio.setBgm('forestNight');
@@ -59,6 +65,19 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
       return;
     }
     if (snap.phase === 'sample_tutorial') {
+      if (photoDeckDelay >= 0) {
+        photoDeckDelay -= dt;
+        if (photoDeckDelay <= 0 && !photoDeckShown) {
+          photoDeckDelay = -1;
+          photoDeckShown = true;
+          const photoEntries = gameState.vocab
+            .getByLevel(2)
+            .filter((e) => e.category === 'photo')
+            .map((e) => gameState.vocab.unlock(e.id));
+          vocabCard.showDeck(photoEntries, () => {});
+        }
+        return;
+      }
       if (input?.dwell?.clickedId === 'l2_start_samples') {
         audio.playSfx('dwellComplete');
         logic.startSamplePhase();
@@ -68,9 +87,16 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
 
     if (winDelay >= 0) {
       winDelay -= dt;
-      if (winDelay <= 0) {
+      if (winDelay <= 0 && !winHandled) {
         winDelay = -1;
-        gameState.finishLevel(2);
+        winHandled = true;
+        const sampleEntries = gameState.vocab
+          .getByLevel(2)
+          .filter((e) => e.category === 'sample')
+          .map((e) => gameState.vocab.unlock(e.id));
+        vocabCard.showDeck(sampleEntries, () => {
+          gameState.finishLevel(2);
+        });
       }
       return;
     }
@@ -85,8 +111,11 @@ export function createLevel2Scene({ audio, gameState, vocabCard, assets }) {
       }
     }
 
-    if (logic.getSnapshot().phase === 'won' && winDelay < 0) {
-      winDelay = 3.1;
+    const after = logic.getSnapshot();
+    if (after.phase === 'sample_tutorial' && !photoDeckShown && photoDeckDelay < 0) {
+      photoDeckDelay = 1.6;
+    } else if (after.phase === 'won' && !winHandled && winDelay < 0) {
+      winDelay = 1.6;
     }
   }
 

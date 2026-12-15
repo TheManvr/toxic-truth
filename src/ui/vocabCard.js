@@ -60,22 +60,23 @@ export function createVocabCardController(audio, assets = null) {
     if (!deck) return [];
     const btns = deck.entries.map((entry, idx) => ({
       id: `deck_word_${idx}`,
-      x: 130,
-      y: 160 + idx * 82,
-      w: 440,
-      h: 68,
-      label: entry.word,
+      x: 118,
+      y: 162 + idx * 82,
+      w: 452,
+      h: 70,
+      label: `${idx + 1}. ${entry.word}`,
       sublabel: entry.thai,
+      sublabelColor: idx === deck.selectedIndex ? '#ffe082' : '#ffc845',
       fontSize: 21,
       variant: idx === deck.selectedIndex ? 'amber' : 'subtle',
     }));
     btns.push({
       id: 'deck_continue',
       x: 840,
-      y: 590,
-      w: 300,
+      y: 594,
+      w: 320,
       h: 70,
-      label: 'Continue',
+      label: 'Continue →',
       fontSize: 24,
       variant: 'primary',
     });
@@ -128,7 +129,7 @@ export function createVocabCardController(audio, assets = null) {
 
   function draw(ctx, dwellState) {
     if (deck) {
-      drawDeckOverlay(ctx, deck, getButtons(), dwellState);
+      drawDeckOverlay(ctx, deck, getButtons(), dwellState, assets);
       return;
     }
     if (centered) {
@@ -246,58 +247,82 @@ function drawCenteredCard(ctx, centered, assets) {
   ctx.restore();
 }
 
-function drawDeckOverlay(ctx, deck, buttons, dwellState) {
+function drawDeckOverlay(ctx, deck, buttons, dwellState, assets) {
   ctx.save();
-  ctx.fillStyle = 'rgba(4, 10, 20, 0.92)';
+  ctx.fillStyle = 'rgba(4, 10, 20, 0.94)';
   ctx.fillRect(0, 0, 1280, 720);
 
+  const count = deck.entries.length;
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
   ctx.font = `700 34px ${FONT_DISPLAY}`;
   ctx.fillStyle = '#39ff6a';
-  ctx.fillText('STAGE VOCABULARY UNLOCKED', 640, 74);
+  ctx.fillText(`STAGE VOCABULARY — ${count} WORDS`, 640, 72);
 
-  ctx.font = `400 18px ${FONT_DISPLAY}`;
-  ctx.fillStyle = '#a4c2e0';
-  ctx.fillText('Hover over any word for 1s to hear pronunciation again, then choose Continue.', 640, 114);
+  ctx.font = `500 18px ${FONT_DISPLAY}`;
+  ctx.fillStyle = '#b4d0ec';
+  ctx.fillText('Select any word to hear pronunciation and review its Thai meaning, then choose Continue.', 640, 112);
 
   for (const btn of buttons) {
     drawDwellButton(ctx, btn, dwellState);
   }
 
-  // Detail card on right side for selected word
+  // Detail card on right side for selected word (with optional evidence/sample thumbnail)
   const selected = deck.entries[deck.selectedIndex] || deck.entries[0];
   if (selected) {
-    const px = 610;
-    const py = 160;
-    const pw = 540;
-    const ph = 390;
+    const px = 602;
+    const py = 162;
+    const pw = 560;
+    const ph = 398;
     drawRoundRect(ctx, px, py, pw, ph, 18);
-    ctx.fillStyle = 'rgba(13, 28, 48, 0.95)';
+    ctx.fillStyle = 'rgba(13, 28, 48, 0.96)';
     ctx.fill();
     ctx.strokeStyle = '#ffc845';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
+    const thumb = selected.image && assets ? assets.getImage(selected.image) : null;
+    if (thumb) {
+      const isize = 132;
+      const ix = px + pw - isize - 28;
+      const iy = py + 28;
+      ctx.save();
+      drawRoundRect(ctx, ix, iy, isize, isize, 14);
+      ctx.clip();
+      ctx.drawImage(thumb, ix, iy, isize, isize);
+      ctx.restore();
+      drawRoundRect(ctx, ix, iy, isize, isize, 14);
+      ctx.strokeStyle = selected.category === 'sample' ? '#39ff6a' : '#ffc845';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    const headMaxW = thumb ? pw - 200 : pw - 72;
+
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     ctx.font = `700 14px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#39ff6a';
-    ctx.fillText('WORD DETAIL', px + 36, py + 44);
+    ctx.fillText(`WORD ${deck.selectedIndex + 1} OF ${count}`, px + 34, py + 44);
 
-    ctx.font = `700 44px ${FONT_DISPLAY}`;
+    ctx.font = `700 38px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(selected.word, px + 36, py + 106);
+    wrapText(ctx, selected.word, px + 34, py + 98, headMaxW, 42, 'left');
 
     ctx.font = `700 32px ${FONT_BODY}`;
     ctx.fillStyle = '#ffc845';
-    ctx.fillText(selected.thai, px + 36, py + 162);
+    ctx.fillText(selected.thai, px + 34, py + 178);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(px + 34, py + 206, pw - 68, 1.5);
 
     ctx.font = `700 14px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#7dd3fc';
-    ctx.fillText('EXAMPLE SENTENCE', px + 36, py + 230);
+    ctx.fillText('EXAMPLE SENTENCE', px + 34, py + 242);
 
     ctx.font = `400 22px ${FONT_DISPLAY}`;
     ctx.fillStyle = '#dcebfa';
-    wrapText(ctx, `"${selected.example}"`, px + 36, py + 266, pw - 72, 32, 'left');
+    wrapText(ctx, `"${selected.example}"`, px + 34, py + 280, pw - 68, 32, 'left');
   }
   ctx.restore();
 }

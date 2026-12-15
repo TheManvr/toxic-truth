@@ -94,8 +94,8 @@ export function drawDwellButton(ctx, btn, dwellState = null) {
   ctx.fillText(btn.label, btn.x + btn.w / 2, centerY);
 
   if (btn.sublabel) {
-    ctx.font = `400 ${Math.max(13, fontSize - 7)}px ${FONT_BODY}`;
-    ctx.fillStyle = '#a8c6e5';
+    ctx.font = `700 ${Math.max(15, fontSize - 4)}px ${FONT_BODY}`;
+    ctx.fillStyle = btn.sublabelColor || '#a8c6e5';
     ctx.fillText(btn.sublabel, btn.x + btn.w / 2, btn.y + btn.h * 0.72);
   }
   ctx.restore();
